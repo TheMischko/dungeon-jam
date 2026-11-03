@@ -2,6 +2,7 @@ import {
   patchState,
   signalStore,
   type,
+  withHooks,
   withMethods,
   withState,
 } from '@ngrx/signals';
@@ -20,7 +21,7 @@ import {
   PlaylistOrderContext,
   PlaylistUpdateQuery,
 } from '@shared/models/playlist.model';
-import { inject } from '@angular/core';
+import { DestroyRef, inject } from '@angular/core';
 import { PlaylistApiService } from '@general/services/playlist-api.service';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import {
@@ -40,12 +41,16 @@ import {
   DisplayOrder,
   DisplayOrderPlacement,
 } from '@shared/models/display-order.model';
+import { EntitySyncService } from '@general/services/entity-sync.service';
+import { SyncEntityType } from '@shared/models/entity-sync.model';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 type PlaylistStoreState = {
   loading: boolean;
   lastLoadQuery: QueryRequest;
   allParents: Playlist[];
   latestOrderMap: Map<string, DisplayOrder>;
+  orderContextId: undefined | string;
 };
 const initialState: PlaylistStoreState = {
   loading: false,
@@ -55,6 +60,7 @@ const initialState: PlaylistStoreState = {
   },
   allParents: [],
   latestOrderMap: new Map(),
+  orderContextId: undefined,
 };
 const playlistConfig = entityConfig({
   entity: type<Playlist>(),
@@ -70,6 +76,39 @@ export const PlaylistStore = signalStore(
       playlistApiService = inject(PlaylistApiService),
       toastService = inject(PlaylistToastService)
     ) => {
+      const _loadPlaylists = (query: QueryRequest) => {
+        return playlistApiService.getAllPlaylists(query).pipe(
+          tap((playlists) => {
+            patchState(store, setAllEntities(playlists));
+            updateParents();
+          }),
+          catchError((err) => {
+            toastService.showLoadError(err);
+            return EMPTY;
+          }),
+          finalize(() => {
+            patchState(store, { loading: false });
+          })
+        );
+      };
+
+      const updateOrderMap = rxMethod<string | undefined>(
+        pipe(
+          tap((parentId) => patchState(store, { orderContextId: parentId })),
+          switchMap((parentId) => {
+            return playlistApiService.getDisplayOrder(parentId).pipe(
+              tap((orderMap) => {
+                patchState(store, { latestOrderMap: orderMap });
+              }),
+              catchError((err) => {
+                toastService.showLoadError(err);
+                return EMPTY;
+              })
+            );
+          })
+        )
+      );
+
       const load = rxMethod<QueryRequest>(
         pipe(
           tap((query) =>
@@ -77,26 +116,16 @@ export const PlaylistStore = signalStore(
           ),
           debounceTime(500),
           switchMap((query) => {
-            return playlistApiService.getAllPlaylists(query).pipe(
-              tap((playlists) => {
-                patchState(store, setAllEntities(playlists));
-                updateParents();
-              }),
-              catchError((err) => {
-                toastService.showLoadError(err);
-                return EMPTY;
-              }),
-              finalize(() => {
-                patchState(store, { loading: false });
-              })
-            );
+            return _loadPlaylists(query);
           }),
-          switchMap(() => {
-            return playlistApiService.getDisplayOrder().pipe(
-              tap((orderMap) => {
-                patchState(store, { latestOrderMap: orderMap });
-              })
-            );
+          tap(() => updateOrderMap(store.orderContextId()))
+        )
+      );
+
+      const loadPlaylists = rxMethod<QueryRequest>(
+        pipe(
+          switchMap((query) => {
+            return _loadPlaylists(query);
           })
         )
       );
@@ -122,18 +151,6 @@ export const PlaylistStore = signalStore(
 
       const update = rxMethod<void>(
         pipe(tap(() => load(store.lastLoadQuery())))
-      );
-
-      const updateOrderMap = rxMethod<string | undefined>(
-        pipe(
-          switchMap((parentId) => {
-            return playlistApiService.getDisplayOrder(parentId).pipe(
-              tap((orderMap) => {
-                patchState(store, { latestOrderMap: orderMap });
-              })
-            );
-          })
-        )
       );
 
       const updateParents = () => {
@@ -288,6 +305,7 @@ export const PlaylistStore = signalStore(
 
       return {
         load,
+        loadPlaylists,
         insertNew,
         addNewTracks,
         getParent,
@@ -298,5 +316,32 @@ export const PlaylistStore = signalStore(
         updateOrderMap,
       };
     }
+  ),
+  withHooks(
+    (
+      store,
+      destroyRef = inject(DestroyRef),
+      entitySyncService = inject(EntitySyncService)
+    ) => ({
+      onInit: () => {
+        entitySyncService
+          .listenToEntitySync(SyncEntityType.Playlist)
+          .pipe(takeUntilDestroyed(destroyRef))
+          .subscribe((event) => {
+            console.log('Playlist change event captured', { event });
+            // If reordered, fetch new order map
+            if (event.change === 'reordered') {
+              if (event?.contextId === store.orderContextId()) {
+                store.updateOrderMap(event.contextId);
+              }
+              return;
+            }
+            // If changed and context is at root level, reload the collection
+            if (event.contextId === undefined) {
+              store.loadPlaylists(store.lastLoadQuery() ?? {});
+            }
+          });
+      },
+    })
   )
 );

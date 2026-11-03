@@ -16,6 +16,8 @@ import NotificationApi from './preload/notification-api';
 import SessionApi from './preload/session-api';
 import UpdateApi from './preload/update-api';
 import DisplayOrderApi from './preload/display-order-api';
+import EntitySyncApi from './preload/entity-sync-api';
+
 const generalApi = {
   triggerRedirect(request: RedirectRequest) {
     ipcRenderer.send(GeneralChannels.REDIRECT, request);
@@ -82,6 +84,7 @@ declare global {
     SESSION_API: typeof SessionApi;
     UPDATE_API: typeof UpdateApi;
     DISPLAY_ORDER_API: typeof DisplayOrderApi;
+    ENTITY_SYNC_API: typeof EntitySyncApi;
   }
 }
 
@@ -100,3 +103,4 @@ contextBridge.exposeInMainWorld('NOTIFICATION_API', NotificationApi);
 contextBridge.exposeInMainWorld('SESSION_API', SessionApi);
 contextBridge.exposeInMainWorld('UPDATE_API', UpdateApi);
 contextBridge.exposeInMainWorld('DISPLAY_ORDER_API', DisplayOrderApi);
+contextBridge.exposeInMainWorld('ENTITY_SYNC_API', EntitySyncApi);

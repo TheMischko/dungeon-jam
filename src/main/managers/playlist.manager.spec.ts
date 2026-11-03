@@ -11,11 +11,22 @@ import { mockPlaylist } from '../testing/mocks/mock-playlist.data';
 import { SortDirection } from '@shared/models/common.model';
 import { DatabaseProvider } from '../database/database-provider';
 import { DatabaseProviderCreator } from '../database/database-provider-creator';
-import { Playlist } from '@shared/models/playlist.model';
+import { Playlist, PlaylistOrderContext } from '@shared/models/playlist.model';
+import { DisplayOrder, DisplayOrderPlacement } from '@shared/models/display-order.model';
+import { SyncEntityType } from '@shared/models/entity-sync.model';
+import { EntitySyncManager } from './entity-sync.manager';
+import { DisplayOrderManager } from './display-order.manager';
+import { mockIpcMainEvent } from '../testing/mocks/mock-ipc-event.data';
 
 vi.mock('electron', () => mockElectron);
 vi.mock('./../database/database', () => mockDatabase);
 vi.mock('../database/database-provider-creator');
+vi.mock('./entity-sync.manager', () => ({
+  EntitySyncManager: { getInstance: vi.fn() },
+}));
+vi.mock('./display-order.manager', () => ({
+  DisplayOrderManager: { getInstance: vi.fn() },
+}));
 vi.mock('./image.manager', () => ({
   ImageEntityType: { PLAYLIST: 'playlist' },
   ImageManager: {
@@ -29,10 +40,30 @@ vi.mock('./image.manager', () => ({
 describe('PlaylistManager', () => {
   let playlistManager: PlaylistManager;
   let mockPlaylistProvider: any;
+  let entitySyncManager: Pick<EntitySyncManager, 'emitSyncEvent'>;
+  let displayOrderManager: Pick<
+    DisplayOrderManager,
+    'getOrderMap' | 'appendEntity' | 'repairCollection' |
+    'setDisplayOrder' | 'setRelativeDisplayOrder'
+  >;
 
   beforeEach(async () => {
     setupTestEnvironment();
     PlaylistManager.__resetForTests();
+    entitySyncManager = { emitSyncEvent: vi.fn() };
+    displayOrderManager = {
+      getOrderMap: vi.fn().mockResolvedValue(new Map()),
+      appendEntity: vi.fn().mockResolvedValue(undefined),
+      repairCollection: vi.fn().mockResolvedValue(new Map()),
+      setDisplayOrder: vi.fn().mockResolvedValue(undefined),
+      setRelativeDisplayOrder: vi.fn().mockResolvedValue(new Map()),
+    };
+    vi.mocked(EntitySyncManager.getInstance).mockResolvedValue(
+      entitySyncManager as EntitySyncManager,
+    );
+    vi.mocked(DisplayOrderManager.getInstance).mockResolvedValue(
+      displayOrderManager as DisplayOrderManager,
+    );
 
     mockPlaylistProvider = {
       getAll: vi.fn().mockResolvedValue([]),
@@ -412,6 +443,194 @@ describe('PlaylistManager', () => {
         expect.not.objectContaining({ ownershipId: 'parent-1' }),
       );
       expect(mockPlaylistProvider.deleteOne).toHaveBeenCalledWith('id', 'parent-1');
+    });
+  });
+
+  describe('entity synchronization', () => {
+    const processId = 42;
+
+    it.each([
+      { channel: PlaylistChannel.INSERT, query: { name: 'New playlist', tags: [] } },
+      { channel: PlaylistChannel.UPDATE, query: { id: 'playlist-1', name: 'Renamed' } },
+      { channel: PlaylistChannel.DELETE, query: 'playlist-1' },
+      {
+        channel: PlaylistChannel.CHANGE_RELATIVE_ORDER,
+        query: {
+          entityId: 'playlist-1',
+          placement: DisplayOrderPlacement.BEFORE,
+          contextType: PlaylistOrderContext.Landing,
+        },
+      },
+    ])('emits a root event with the sender ID through $channel', async ({ channel, query }) => {
+      mockPlaylistProvider.getBy.mockResolvedValue(mockPlaylist({ id: 'playlist-1' }));
+      const handler = vi.mocked(mockElectron.ipcMain.handle).mock.calls
+        .find(([registeredChannel]) => registeredChannel === channel)?.[1];
+      if (!handler) {
+        throw new Error(`Missing IPC handler for ${channel}`);
+      }
+
+      await handler(mockIpcMainEvent({ processId }), query);
+
+      expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledExactlyOnceWith(
+        {
+          entityType: SyncEntityType.Playlist,
+          change: channel === PlaylistChannel.CHANGE_RELATIVE_ORDER ? 'reordered' : 'updated',
+          contextId: undefined,
+        },
+        processId,
+      );
+    });
+
+    it('emits parent and root updates when creating a child', async () => {
+      const parent = mockPlaylist({ id: 'parent-1', childrenIds: [] });
+      const child = mockPlaylist({ id: 'child-1', ownershipId: parent.id });
+      mockPlaylistProvider.create.mockResolvedValue(child);
+      mockPlaylistProvider.getBy
+        .mockResolvedValueOnce(parent)
+        .mockResolvedValueOnce(child);
+
+      await playlistManager.insert(
+        { name: 'Child', tags: [], parentPlaylistId: parent.id },
+        mockIpcMainEvent({ processId }),
+      );
+
+      expect(displayOrderManager.appendEntity).toHaveBeenCalledTimes(2);
+      expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledWith(
+        { entityType: SyncEntityType.Playlist, change: 'updated', contextId: parent.id },
+        processId,
+      );
+      expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledWith(
+        { entityType: SyncEntityType.Playlist, change: 'updated', contextId: undefined },
+        processId,
+      );
+    });
+
+    it('emits parent and root updates when deleting a child', async () => {
+      const parent = mockPlaylist({ id: 'parent-1', childrenIds: ['child-1'] });
+      const child = mockPlaylist({ id: 'child-1', ownershipId: parent.id });
+      mockPlaylistProvider.getBy.mockResolvedValue(child);
+      mockPlaylistProvider.getAll.mockResolvedValue([parent, child]);
+
+      await playlistManager.delete(child.id, mockIpcMainEvent({ processId }));
+
+      expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledWith(
+        { entityType: SyncEntityType.Playlist, change: 'updated', contextId: parent.id },
+        processId,
+      );
+      expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledWith(
+        { entityType: SyncEntityType.Playlist, change: 'updated', contextId: undefined },
+        processId,
+      );
+    });
+
+    it('broadcasts updates without excluding a sender for backend callers', async () => {
+      mockPlaylistProvider.getBy.mockResolvedValue(mockPlaylist());
+
+      await playlistManager.update({ id: 'playlist-1', name: 'Renamed' });
+
+      expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledExactlyOnceWith(
+        { entityType: SyncEntityType.Playlist, change: 'updated', contextId: undefined },
+        undefined,
+      );
+    });
+
+    it('notifies both parents and preserves the sender when moving a child', async () => {
+      const oldParent = mockPlaylist({ id: 'old-parent', childrenIds: ['child-1'] });
+      const newParent = mockPlaylist({ id: 'new-parent', childrenIds: [] });
+      const child = mockPlaylist({ id: 'child-1', ownershipId: oldParent.id });
+      mockPlaylistProvider.getAll.mockResolvedValue([oldParent, newParent, child]);
+      mockPlaylistProvider.getBy
+        .mockResolvedValueOnce(child)
+        .mockResolvedValueOnce(newParent)
+        .mockResolvedValueOnce(child)
+        .mockResolvedValueOnce({ ...child, ownershipId: newParent.id });
+
+      await playlistManager.update(
+        { id: child.id, parentPlaylistId: newParent.id },
+        mockIpcMainEvent({ processId }),
+      );
+
+      for (const contextId of [oldParent.id, newParent.id, undefined]) {
+        expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledWith(
+          { entityType: SyncEntityType.Playlist, change: 'updated', contextId },
+          processId,
+        );
+      }
+    });
+
+    it('returns the new order map and emits the parent reorder context', async () => {
+      const orderMap = new Map<string, DisplayOrder>();
+      vi.mocked(displayOrderManager.setRelativeDisplayOrder).mockResolvedValue(orderMap);
+
+      const result = await playlistManager.changePlaylistRelativeOrder(
+        {
+          entityId: 'child-1',
+          placement: DisplayOrderPlacement.AFTER,
+          contextType: PlaylistOrderContext.Parent,
+          contextId: 'parent-1',
+        },
+        mockIpcMainEvent({ processId }),
+      );
+
+      expect(result).toBe(orderMap);
+      expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledExactlyOnceWith(
+        { entityType: SyncEntityType.Playlist, change: 'reordered', contextId: 'parent-1' },
+        processId,
+      );
+    });
+
+    it('waits for the update write before emitting', async () => {
+      const playlist = mockPlaylist({ id: 'playlist-1' });
+      mockPlaylistProvider.getBy.mockResolvedValue(playlist);
+      let finishWrite: (playlist: Playlist) => void = () => {
+        throw new Error('Write has not started');
+      };
+      mockPlaylistProvider.replaceRecord.mockReturnValue(new Promise<Playlist>((resolve) => {
+        finishWrite = resolve;
+      }));
+
+      const update = playlistManager.update({ id: playlist.id, name: 'Renamed' });
+      await Promise.resolve();
+      expect(mockPlaylistProvider.replaceRecord).toHaveBeenCalled();
+      expect(entitySyncManager.emitSyncEvent).not.toHaveBeenCalled();
+
+      finishWrite(playlist);
+      await update;
+      expect(entitySyncManager.emitSyncEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['insert', 'update', 'delete', 'reorder'] as const)(
+      'does not emit when the %s write fails',
+      async (operation) => {
+        const error = new Error('Write failed');
+        const event = mockIpcMainEvent({ processId });
+        mockPlaylistProvider.getBy.mockResolvedValue(mockPlaylist({ id: 'playlist-1' }));
+        mockPlaylistProvider.create.mockRejectedValue(error);
+        mockPlaylistProvider.replaceRecord.mockRejectedValue(error);
+        mockPlaylistProvider.deleteOne.mockRejectedValue(error);
+        vi.mocked(displayOrderManager.setRelativeDisplayOrder).mockRejectedValue(error);
+
+        const result = operation === 'insert'
+          ? playlistManager.insert({ name: 'New', tags: [] }, event)
+          : operation === 'update'
+            ? playlistManager.update({ id: 'playlist-1', name: 'Renamed' }, event)
+            : operation === 'delete'
+              ? playlistManager.delete('playlist-1', event)
+              : playlistManager.changePlaylistRelativeOrder({
+                  entityId: 'playlist-1',
+                  placement: DisplayOrderPlacement.BEFORE,
+                  contextType: PlaylistOrderContext.Landing,
+                }, event);
+
+        await expect(result).rejects.toThrow(error);
+        expect(entitySyncManager.emitSyncEvent).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not emit for a missing playlist deletion or a read', async () => {
+      await playlistManager.delete('missing');
+      await playlistManager.getAllPlaylists({});
+      expect(entitySyncManager.emitSyncEvent).not.toHaveBeenCalled();
     });
   });
 

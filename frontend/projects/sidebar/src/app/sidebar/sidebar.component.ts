@@ -24,7 +24,18 @@ import { StreamSettingsComponent } from '../stream-settings/stream-settings.comp
 export class SidebarComponent implements OnInit {
   private readonly redirectService = inject(RedirectService);
   readonly playlistStore = inject(PlaylistStore);
-  readonly playlists = this.playlistStore.entities;
+
+  readonly playlists = computed(() => {
+    const items = this.playlistStore.entities();
+    const orderMap = this.playlistStore.latestOrderMap();
+    return [...items]
+      .sort((a, b) => {
+        const orderA = orderMap.get(a.id)?.order ?? Number.MAX_SAFE_INTEGER;
+        const orderB = orderMap.get(b.id)?.order ?? Number.MAX_SAFE_INTEGER;
+        return orderA - orderB;
+      })
+      .filter((item) => !item.ownershipId);
+  });
 
   readonly activePath = toSignal(
     this.redirectService.redirect$.pipe(filter((v) => v !== null)),

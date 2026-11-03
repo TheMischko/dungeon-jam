@@ -137,6 +137,10 @@ export enum UpdateChannel {
   SKIP_VERSION = 'update/skip-version',
 }
 
+export enum EntitySyncChannel {
+  CHANGED = 'entity-sync/change',
+}
+
 export type AppChannel =
   | GeneralChannels
   | TrackChannel
@@ -153,4 +157,5 @@ export type AppChannel =
   | SessionChannel
   | NotificationChannel
   | DisplayOrderChannel
-  | UpdateChannel;
+  | UpdateChannel
+  | EntitySyncChannel;
