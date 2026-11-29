@@ -14,18 +14,22 @@ import { PlaylistTracksQuery, Track } from '@shared/models/track.model';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import {
   catchError,
+  concatMap,
   EMPTY,
   filter,
   finalize,
+  from,
   pipe,
   switchMap,
   tap,
+  toArray,
 } from 'rxjs';
 import { inject } from '@angular/core';
 import { TrackService } from '../services/track.service';
 import { PlaylistApiService } from '@general/services/playlist-api.service';
 import { ToastService } from '@general/services/toast.service';
 import { ToastType } from '../../../../general/models/toast.model';
+import { PlaylistStore } from '@general/stores/playlist.store';
 
 type PlaylistTracksStoreState = {
   loading: boolean;
@@ -50,6 +54,7 @@ export const PlaylistTracksStore = signalStore(
       store,
       trackService = inject(TrackService),
       playlistService = inject(PlaylistApiService),
+      playlistStore = inject(PlaylistStore),
       toastService = inject(ToastService)
     ) => {
       const load = rxMethod<PlaylistTracksQuery>(
@@ -76,13 +81,21 @@ export const PlaylistTracksStore = signalStore(
       );
 
       const removeTrackFromPlaylist = rxMethod<{
-        playlistId: string;
+        playlistId: string | string[];
         trackId: string;
       }>(
         pipe(
           switchMap(({ playlistId, trackId }) => {
-            return playlistService.removeTracks(playlistId, [trackId]).pipe(
-              tap(() => {
+            const ids = Array.isArray(playlistId) ? playlistId : [playlistId];
+            if (!ids.length) {
+              return EMPTY;
+            }
+            return from(ids).pipe(
+              concatMap((id) => playlistService.removeTracks(id, [trackId])),
+              toArray(),
+              tap((updatedPlaylists) => {
+                playlistStore.syncPlaylists(updatedPlaylists);
+                playlistStore.load(playlistStore.lastLoadQuery());
                 const lastLoadOptions = store.lastLoadOptions();
                 if (!lastLoadOptions) {
                   return;

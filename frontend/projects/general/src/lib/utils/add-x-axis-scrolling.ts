@@ -1,16 +1,39 @@
-export const addXAxisScrolling = (selector: string): void => {
-  const element = document.querySelector<HTMLDivElement>(selector);
+export const addXAxisScrolling = (
+  element: HTMLElement | null | undefined
+): (() => void) => {
   if (!element) {
-    console.warn(
-      `Element with selector ${selector} could not be found to add X axis scrolling.`
-    );
-    return;
+    return () => {};
   }
 
-  element.addEventListener('wheel', (event) => {
+  const onWheel = (event: WheelEvent) => {
+    if (
+      event.deltaY === 0 ||
+      Math.abs(event.deltaX) > Math.abs(event.deltaY)
+    ) {
+      return;
+    }
+
+    if (element.scrollWidth <= element.clientWidth) {
+      return;
+    }
+
+    const atLeftBoundary = event.deltaY < 0 && element.scrollLeft <= 0;
+    const atRightBoundary =
+      event.deltaY > 0 &&
+      element.scrollLeft + element.clientWidth >= element.scrollWidth - 1;
+
+    if (atLeftBoundary || atRightBoundary) {
+      return;
+    }
+
     element.scrollBy({
       left: event.deltaY < 0 ? -45 : 45,
     });
     event.preventDefault();
-  });
+  };
+
+  element.addEventListener('wheel', onWheel, { passive: false });
+  return () => {
+    element.removeEventListener('wheel', onWheel);
+  };
 };

@@ -127,7 +127,10 @@ export class PlaylistGridSmartComponent implements OnInit {
 
     effect(() => {
       const playlists = this.playlistStore.entities();
-      const orderMap = this.playlistStore.latestOrderMap();
+      const parentId = this.parentId();
+      const orderMap = parentId
+        ? this.playlistStore.parentOrderMaps()[parentId]
+        : this.playlistStore.latestOrderMap();
       this.playlists.set(this.orderPlaylists(playlists, orderMap));
       if (!playlists?.length) {
         return;

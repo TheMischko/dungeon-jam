@@ -1,9 +1,9 @@
 import {
-  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   output,
@@ -33,10 +33,6 @@ import { PlaylistWithTagData } from '@general/models/playlist.model';
 import { GridPlaylistSizeConfig } from '../../../../models/grid-item-size-config.model';
 import { MediumSizeGridItemConfig } from '../../../../models/grid.model';
 import { addXAxisScrolling } from '@general/utils/add-x-axis-scrolling';
-import {
-  SectionToggleEvent,
-  ToggledState,
-} from '@general/models/collapsible-section-component.model';
 import { scrollPageUp } from '@general/utils/scroll-page-up';
 import { RedirectPath } from '@shared/models/redirect.model';
 import { ReturnBackButtonComponent } from '../../../../components/return-back-button/return-back-button.component';
@@ -61,14 +57,16 @@ import { NoHistoryNavigation } from '../../../../components/return-back-button/r
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './playlists-detail-page.component.scss',
 })
-export class PlaylistsDetailPageComponent implements AfterViewInit {
+export class PlaylistsDetailPageComponent {
   readonly redirectService = inject(RedirectService);
 
   readonly playlist = input.required<Playlist | null>();
   readonly playlistImageUrl = input<string | null>();
   readonly tracks = input.required<Track[]>();
   readonly playlistPlaying = input<boolean>(false);
+  readonly playingPlaylistId = input<string | null>(null);
   readonly playingTrackId = input<string | undefined>();
+  readonly includeChildren = input<boolean>(false);
   readonly songActionsMenuConfig = input<ActionsMenuConfig<Track, Playlist>[]>(
     []
   );
@@ -77,11 +75,12 @@ export class PlaylistsDetailPageComponent implements AfterViewInit {
   readonly childrenPlaylistImageMap = input<Record<string, string | null>>({});
 
   readonly playPlaylist = output();
+  readonly playChildPlaylist = output<string>();
   readonly playTrack = output<Track>();
   readonly pause = output();
   readonly queryChange = output<QueryOptions>();
   readonly openAddTracks = output<void>();
-  readonly includeChildren = output<boolean>();
+  readonly includeChildrenChange = output<boolean>();
   readonly editPlaylist = output<void>();
   readonly deletePlaylist = output<void>();
   readonly openDiscover = output<void>();
@@ -148,6 +147,12 @@ export class PlaylistsDetailPageComponent implements AfterViewInit {
     viewChild.required<TemplateRef<{ $implicit: Playlist[] }>>(
       'childrenTemplate'
     );
+  readonly childPlaylistGridRef = viewChild<
+    PlaylistGridComponent,
+    ElementRef<HTMLElement>
+  >(PlaylistGridComponent, {
+    read: ElementRef,
+  });
 
   readonly buttonType = ButtonType.Flat;
   readonly buttonSize: ButtonSize = 'large';
@@ -157,23 +162,32 @@ export class PlaylistsDetailPageComponent implements AfterViewInit {
   readonly addTracksIcon = actionsIconSet.AddIcon;
   protected childrenGridConfig: GridPlaylistSizeConfig = {
     ...MediumSizeGridItemConfig,
+    trackCountSize: 14,
     titleBold: false,
     showTags: false,
     hideTracks: false,
     hideParentInfo: true,
   };
   protected readonly SCROLL_TIMEOUT = 250;
+  private previousPlaylistId: string | undefined;
 
   constructor() {
-    effect(async () => {
-      this.playlist();
-      this.addScrollingToChildPlaylistGrid();
-      await scrollPageUp(this.SCROLL_TIMEOUT);
+    effect(() => {
+      const id = this.playlist()?.id;
+      if (id && id !== this.previousPlaylistId) {
+        this.previousPlaylistId = id;
+        void scrollPageUp(this.SCROLL_TIMEOUT);
+      }
     });
-  }
 
-  ngAfterViewInit() {
-    this.addScrollingToChildPlaylistGrid();
+    effect((onCleanup) => {
+      const gridElement =
+        this.childPlaylistGridRef()?.nativeElement.querySelector<HTMLElement>(
+          '.grid-content'
+        );
+      const cleanup = addXAxisScrolling(gridElement);
+      onCleanup(cleanup);
+    });
   }
 
   playPauseClicked(state: 'play' | 'pause') {
@@ -184,7 +198,7 @@ export class PlaylistsDetailPageComponent implements AfterViewInit {
   }
 
   protected toggleIncludeChildren(include: boolean) {
-    this.includeChildren.emit(include);
+    this.includeChildrenChange.emit(include);
   }
 
   protected childPlaylistDropped(event: CdkDragDrop<PlaylistWithTagData[]>) {
@@ -198,18 +212,5 @@ export class PlaylistsDetailPageComponent implements AfterViewInit {
         playlistId,
       },
     });
-  }
-
-  protected addScrollingToChildPlaylistGrid(): void {
-    setTimeout(() => {
-      addXAxisScrolling('.wrapper .grid-content');
-    }, this.SCROLL_TIMEOUT);
-  }
-
-  protected updateOnSectionToggle(event: SectionToggleEvent) {
-    if (event.state === ToggledState.Collapsed) {
-      return;
-    }
-    this.addScrollingToChildPlaylistGrid();
   }
 }

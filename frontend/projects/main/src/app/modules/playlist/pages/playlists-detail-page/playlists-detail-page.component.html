@@ -42,7 +42,6 @@
 <div class="sections">
   <lib-collapsible-section
     [data]="childrenSectionConfig()"
-    (toggled)="updateOnSectionToggle($event)"
   ></lib-collapsible-section>
 </div>
 
@@ -54,10 +53,13 @@
       <svg [lucideIcon]="addTracksIcon"></svg>
       <span>Add tracks from library</span>
     </button>
-    <lib-switch
-      label="Include tracks from children playlists"
-      (toggled)="toggleIncludeChildren($event)"
-    />
+    @if (childrenPlaylists().length > 0) {
+      <lib-switch
+        label="Include tracks from children playlists"
+        [value]="includeChildren()"
+        (toggled)="toggleIncludeChildren($event)"
+      />
+    }
   </div>
 
   <div class="content">
@@ -90,9 +92,13 @@
           [dataSet]="childrenPlaylistsTagged()"
           [playlistImageMap]="childrenPlaylistImageMap()"
           [sizeConfig]="childrenGridConfig"
+          [playingPlaylistId]="playingPlaylistId()"
           [showControls]="false"
           [showParentsFilter]="false"
+          dropListOrientation="horizontal"
           (playlistClick)="navigateToChildPlaylist($event)"
+          (playPlaylist)="playChildPlaylist.emit($event)"
+          (pausePlaylist)="pause.emit()"
           (reorderDrop)="childPlaylistDropped($event)"
         ></app-playlist-grid>
       }

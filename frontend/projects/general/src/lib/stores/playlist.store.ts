@@ -45,6 +45,7 @@ type PlaylistStoreState = {
   lastLoadQuery: QueryRequest;
   allParents: Playlist[];
   latestOrderMap: Map<string, DisplayOrder>;
+  parentOrderMaps: Record<string, Map<string, DisplayOrder>>;
 };
 const initialState: PlaylistStoreState = {
   loading: false,
@@ -54,6 +55,7 @@ const initialState: PlaylistStoreState = {
   },
   allParents: [],
   latestOrderMap: new Map(),
+  parentOrderMaps: {},
 };
 const playlistConfig = entityConfig({
   entity: type<Playlist>(),
@@ -128,7 +130,16 @@ export const PlaylistStore = signalStore(
           switchMap((parentId) => {
             return playlistApiService.getDisplayOrder(parentId).pipe(
               tap((orderMap) => {
-                patchState(store, { latestOrderMap: orderMap });
+                if (parentId) {
+                  patchState(store, {
+                    parentOrderMaps: {
+                      ...store.parentOrderMaps(),
+                      [parentId]: orderMap,
+                    },
+                  });
+                } else {
+                  patchState(store, { latestOrderMap: orderMap });
+                }
               })
             );
           })
@@ -260,12 +271,29 @@ export const PlaylistStore = signalStore(
               )
               .pipe(
                 tap((orderMap) => {
-                  patchState(store, { latestOrderMap: orderMap });
+                  if (query.parentId) {
+                    patchState(store, {
+                      parentOrderMaps: {
+                        ...store.parentOrderMaps(),
+                        [query.parentId]: orderMap,
+                      },
+                    });
+                  } else {
+                    patchState(store, { latestOrderMap: orderMap });
+                  }
                 })
               );
           })
         )
       );
+
+      const syncPlaylists = (playlists: Playlist[]) => {
+        if (!playlists.length) {
+          return;
+        }
+        patchState(store, setEntities(playlists));
+        updateParents();
+      };
 
       const deletePlaylist = rxMethod<string>(
         pipe(
@@ -295,6 +323,7 @@ export const PlaylistStore = signalStore(
         changeRelativeOrder,
         deletePlaylist,
         updateOrderMap,
+        syncPlaylists,
       };
     }
   )
