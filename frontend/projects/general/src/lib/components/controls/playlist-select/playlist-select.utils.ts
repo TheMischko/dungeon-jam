@@ -15,8 +15,9 @@ export const sortAndGroupPlaylists = (
     .sort(sortByName);
 
   const result: PlaylistSelectOption[] = [];
+  const visited = new Set<string>();
   topLevel.forEach((playlist) => {
-    const playlistsOrdered = sortAndGroup(playlist, idMap);
+    const playlistsOrdered = sortAndGroup(playlist, idMap, 0, visited);
     playlistsOrdered.forEach((p) => result.push(p));
   });
 
@@ -26,22 +27,34 @@ export const sortAndGroupPlaylists = (
 const sortAndGroup = (
   playlist: Playlist,
   playlistMap: Map<string, Playlist>,
-  currentDepth: number = 0
+  currentDepth: number = 0,
+  visited: Set<string> = new Set()
 ): PlaylistSelectOption[] => {
+  if (visited.has(playlist.id)) {
+    return [];
+  }
+  visited.add(playlist.id);
+
   const children =
     playlist.childrenIds
-      ?.map((c) => playlistMap.get(c))
-      .filter((c) => !!c)
+      ?.filter((c) => !visited.has(c))
+      .map((c) => playlistMap.get(c))
+      .filter((c): c is Playlist => !!c)
       .sort(sortByName) || [];
-  const result = [{ playlist, depth: currentDepth }];
+  const result: PlaylistSelectOption[] = [{ playlist, depth: currentDepth }];
   if (children.length === 0) {
     return result;
   }
 
-  for (let child of children) {
-    const childrenResult = sortAndGroup(child, playlistMap, currentDepth + 1);
-    childrenResult.forEach((child) => {
-      result.push(child);
+  for (const child of children) {
+    const childrenResult = sortAndGroup(
+      child,
+      playlistMap,
+      currentDepth + 1,
+      visited
+    );
+    childrenResult.forEach((childOpt) => {
+      result.push(childOpt);
     });
   }
 

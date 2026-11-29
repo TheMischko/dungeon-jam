@@ -9,7 +9,12 @@ import { iconSet } from '@general/icons/icons';
 import { PlaylistWithTagData } from '@general/models/playlist.model';
 import { LoaderComponent } from '@general/components/display/loader/loader.component';
 import { GridPlaylistSizeConfig } from '../../../../../models/grid-item-size-config.model';
-import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDropList,
+  DropListOrientation,
+} from '@angular/cdk/drag-drop';
 import { GridControlsComponent } from '../../../../../components/grid/grid-controls/grid-controls.component';
 import { ActionsMenuConfig } from '@general/components/display/actions-menu/actions-menu.component';
 import {
@@ -44,6 +49,7 @@ export class PlaylistGridComponent {
   readonly showActions = input<boolean>(true);
   readonly selectedPlaylistId = input<string | null>(null);
   readonly sizeSliderValue = input<number>(75);
+  readonly dropListOrientation = input<DropListOrientation>('mixed');
 
   readonly sizeChange = output<number>();
   readonly playPlaylist = output<string>();

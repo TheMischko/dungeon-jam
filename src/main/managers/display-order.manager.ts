@@ -282,6 +282,16 @@ export class DisplayOrderManager {
     return await next;
   }
 
+  public async deleteCollection(
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<void> {
+    await this.displayOrderProvider.deleteMultiple((item) =>
+      this.matchingFunction(item, entityType, contextType, contextId)
+    );
+  }
+
   public async removeFromCollection(
     entityId: string,
     entityType: OrderableEntityType,
@@ -295,7 +305,12 @@ export class DisplayOrderManager {
     );
     const filteredIds = orderedIds.filter((id) => id !== entityId);
 
+    if (filteredIds.length === orderedIds.length) {
+      return;
+    }
+
     if (!filteredIds.length) {
+      await this.deleteCollection(entityType, contextType, contextId);
       return;
     }
 

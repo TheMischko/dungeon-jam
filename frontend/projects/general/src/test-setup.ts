@@ -1,4 +1,5 @@
 import { RedirectRequest } from '@shared/models/redirect.model';
+import { EntitySyncEvent } from '@shared/models/entity-sync.model';
 import {
   AppUpdateInfo,
   OperatingSystem,
@@ -240,6 +241,11 @@ declare global {
       skipVersion: () => Promise<void>;
       getPreferences: () => Promise<UpdatePreferences>;
     };
+    ENTITY_SYNC_API: {
+      onEntitySync: (
+        listenerFn: (event: EntitySyncEvent) => void | Promise<void>
+      ) => void;
+    };
   }
 }
 
@@ -469,6 +475,9 @@ function installWindowApiStubs(): void {
     updateApp: () => Promise.resolve(),
     skipVersion: () => Promise.resolve(),
     getPreferences: () => Promise.resolve({}),
+  };
+  window.ENTITY_SYNC_API = {
+    onEntitySync: () => undefined,
   };
 }
 

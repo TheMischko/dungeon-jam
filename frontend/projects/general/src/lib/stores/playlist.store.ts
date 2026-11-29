@@ -50,6 +50,7 @@ type PlaylistStoreState = {
   lastLoadQuery: QueryRequest;
   allParents: Playlist[];
   latestOrderMap: Map<string, DisplayOrder>;
+  parentOrderMaps: Record<string, Map<string, DisplayOrder>>;
   orderContextId: undefined | string;
 };
 const initialState: PlaylistStoreState = {
@@ -60,6 +61,7 @@ const initialState: PlaylistStoreState = {
   },
   allParents: [],
   latestOrderMap: new Map(),
+  parentOrderMaps: {},
   orderContextId: undefined,
 };
 const playlistConfig = entityConfig({
@@ -98,7 +100,16 @@ export const PlaylistStore = signalStore(
           switchMap((parentId) => {
             return playlistApiService.getDisplayOrder(parentId).pipe(
               tap((orderMap) => {
-                patchState(store, { latestOrderMap: orderMap });
+                if (parentId) {
+                  patchState(store, {
+                    parentOrderMaps: {
+                      ...store.parentOrderMaps(),
+                      [parentId]: orderMap,
+                    },
+                  });
+                } else {
+                  patchState(store, { latestOrderMap: orderMap });
+                }
               }),
               catchError((err) => {
                 toastService.showLoadError(err);
@@ -118,7 +129,17 @@ export const PlaylistStore = signalStore(
           switchMap((query) => {
             return _loadPlaylists(query);
           }),
-          tap(() => updateOrderMap(store.orderContextId()))
+          switchMap(() => {
+            return playlistApiService.getDisplayOrder(undefined).pipe(
+              tap((orderMap) => {
+                patchState(store, { latestOrderMap: orderMap });
+              }),
+              catchError((err) => {
+                toastService.showLoadError(err);
+                return EMPTY;
+              })
+            );
+          })
         )
       );
 
@@ -278,12 +299,29 @@ export const PlaylistStore = signalStore(
               )
               .pipe(
                 tap((orderMap) => {
-                  patchState(store, { latestOrderMap: orderMap });
+                  if (query.parentId) {
+                    patchState(store, {
+                      parentOrderMaps: {
+                        ...store.parentOrderMaps(),
+                        [query.parentId]: orderMap,
+                      },
+                    });
+                  } else {
+                    patchState(store, { latestOrderMap: orderMap });
+                  }
                 })
               );
           })
         )
       );
+
+      const syncPlaylists = (playlists: Playlist[]) => {
+        if (!playlists.length) {
+          return;
+        }
+        patchState(store, setEntities(playlists));
+        updateParents();
+      };
 
       const deletePlaylist = rxMethod<string>(
         pipe(
@@ -314,6 +352,7 @@ export const PlaylistStore = signalStore(
         changeRelativeOrder,
         deletePlaylist,
         updateOrderMap,
+        syncPlaylists,
       };
     }
   ),
@@ -328,15 +367,19 @@ export const PlaylistStore = signalStore(
           .listenToEntitySync(SyncEntityType.Playlist)
           .pipe(takeUntilDestroyed(destroyRef))
           .subscribe((event) => {
-            console.log('Playlist change event captured', { event });
-            // If reordered, fetch new order map
             if (event.change === 'reordered') {
-              if (event?.contextId === store.orderContextId()) {
-                store.updateOrderMap(event.contextId);
+              if (event.contextId) {
+                if (
+                  event.contextId === store.orderContextId() ||
+                  event.contextId in store.parentOrderMaps()
+                ) {
+                  store.updateOrderMap(event.contextId);
+                }
+              } else if (store.orderContextId() === undefined) {
+                store.updateOrderMap(undefined);
               }
               return;
             }
-            // If changed and context is at root level, reload the collection
             if (event.contextId === undefined) {
               store.loadPlaylists(store.lastLoadQuery() ?? {});
             }

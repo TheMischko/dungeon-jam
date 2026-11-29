@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   OnInit,
   signal,
   ChangeDetectionStrategy,
@@ -61,10 +62,22 @@ import {
   ConfirmationDialogData,
 } from '../../../../../components/dialog/confirmation-dialog/confirmation-dialog.component';
 import { DiscoverTracksStateService } from '../../../../../services/discover-tracks-state.service';
-import { CdkDragDrop } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { DisplayOrderPlacement } from '@shared/models/display-order.model';
 import { MenuCloseReason } from '@angular/material/menu';
-import { forkJoin, map, Observable, of, tap } from 'rxjs';
+import {
+  concatMap,
+  forkJoin,
+  from,
+  map,
+  Observable,
+  of,
+  switchMap,
+  take,
+  tap,
+  toArray,
+} from 'rxjs';
+import { TrackService } from '../../../../../services/track.service';
 
 @Component({
   selector: 'app-playlists-detail-page-smart',
@@ -77,6 +90,7 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
   readonly playlistTracksStore = inject(PlaylistTracksStore);
   readonly playlistService = inject(PlaylistApiService);
   readonly playbackService = inject(PlaybackService);
+  readonly trackService = inject(TrackService);
   readonly dialogService = inject(DialogService);
   readonly toastService = inject(ToastService);
   readonly playlistStore = inject(PlaylistStore);
@@ -107,19 +121,19 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
     return this.playlistStore.getParent(playlistId);
   });
 
-  readonly childPlaylists = computed(() => {
+  readonly childPlaylists = linkedSignal<Playlist[]>(() => {
     const childIds = this.playlist()?.childrenIds;
     if (!childIds) {
       return [];
     }
     const playlistMap = this.playlistStore.entityMap();
-    const orderMap = this.playlistStore.latestOrderMap();
+    const orderMap = this.playlistStore.parentOrderMaps()[this.playlistId()];
     const children = childIds
       .map((id) => playlistMap[id])
       .filter((p: Playlist) => !!p);
     return [...children].sort((a, b) => {
-      const orderA = orderMap.get(a.id)?.order ?? Number.MAX_SAFE_INTEGER;
-      const orderB = orderMap.get(b.id)?.order ?? Number.MAX_SAFE_INTEGER;
+      const orderA = orderMap?.get(a.id)?.order ?? Number.MAX_SAFE_INTEGER;
+      const orderB = orderMap?.get(b.id)?.order ?? Number.MAX_SAFE_INTEGER;
       return orderA - orderB;
     });
   });
@@ -128,13 +142,12 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
     this.playbackService.playback$,
     { initialValue: null }
   );
+  readonly playingPlaylistId = computed<string | null>(() => {
+    const state = this.playbackState();
+    return state?.isPlaying ? (state.playlistId ?? null) : null;
+  });
   readonly isPlaylistPlaying = computed<boolean>(() => {
-    const playbackState = this.playbackState();
-    return (
-      (playbackState?.isPlaying &&
-        playbackState.playlistId === this.playlistId()) ??
-      false
-    );
+    return this.playingPlaylistId() === this.playlistId() && !!this.playlistId();
   });
   readonly playlistImageUrl = signal<string | null>(null);
   readonly currentFilter = signal<string | undefined>(undefined);
@@ -230,6 +243,8 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
     effect(() => {
       this.playlistId();
       this.discoverStateService.reset();
+      this.currentIncludeChildren.set(false);
+      this.showMoveToChild.set(false);
     });
 
     effect(() => {
@@ -296,6 +311,22 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
     });
   }
 
+  playChildPlaylist(playlistId: string) {
+    this.trackService
+      .getTracksByPlaylist({
+        playlistId,
+        sortBy: 'name',
+        sortDirection: SortDirection.ASC,
+      })
+      .pipe(take(1))
+      .subscribe(async (tracks) => {
+        if (!tracks?.length) {
+          return;
+        }
+        await this.playbackService.playTracks(tracks, { playlistId });
+      });
+  }
+
   openAddTracksModal() {
     const dialogRef = this.dialogService.open<
       SelectLibraryTracksModalComponent,
@@ -344,8 +375,9 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
         [this.playlistId()]: tracksToAdd.map((track) => track.id),
       })
       .subscribe({
-        next: () => {
-          this.playlistTracksStore.load(this.loadQuery);
+        next: (updatedMap) => {
+          this.playlistStore.syncPlaylists(Array.from(updatedMap.values()));
+          this.playlistTracksStore.load(this.loadQuery());
           this.playlistStore.load({});
         },
         error: (err) => {
@@ -385,9 +417,35 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
     this.playbackService.pause();
   }
 
+  private resolveSourcePlaylistIds(
+    trackId: string,
+    excludePlaylistId?: string
+  ): string[] {
+    const current = this.playlist();
+    if (!current) {
+      return this.playlistId() ? [this.playlistId()] : [];
+    }
+    if (current.trackIds.includes(trackId)) {
+      return current.id === excludePlaylistId ? [] : [current.id];
+    }
+    if (!this.currentIncludeChildren()) {
+      return current.id === excludePlaylistId ? [] : [current.id];
+    }
+    return this.childPlaylists()
+      .filter(
+        (child) =>
+          child.id !== excludePlaylistId && child.trackIds.includes(trackId)
+      )
+      .map((child) => child.id);
+  }
+
   private removeTrackFromPlaylist(track: Track) {
+    const sourceIds = this.resolveSourcePlaylistIds(track.id);
+    if (!sourceIds.length) {
+      return;
+    }
     this.playlistTracksStore.removeTrackFromPlaylist({
-      playlistId: this.playlistId(),
+      playlistId: sourceIds,
       trackId: track.id,
     });
   }
@@ -433,8 +491,16 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
       if (!confirmed) {
         return;
       }
+      const parent = this.parentPlaylist();
       this.playlistStore.deletePlaylist(playlist.id);
-      this.router.navigate([`/${playlistRouteStrings.playlists}`]);
+      if (parent) {
+        this.router.navigate([
+          `/${playlistRouteStrings.playlists}/${playlistRouteStrings.detail}`,
+          parent.id,
+        ]);
+      } else {
+        this.router.navigate([`/${playlistRouteStrings.playlists}`]);
+      }
     });
   }
 
@@ -475,6 +541,13 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
       event.currentIndex > event.previousIndex
         ? DisplayOrderPlacement.AFTER
         : DisplayOrderPlacement.BEFORE;
+
+    this.childPlaylists.update((list) => {
+      const updated = [...list];
+      moveItemInArray(updated, event.previousIndex, event.currentIndex);
+      return updated;
+    });
+
     this.playlistStore.changeRelativeOrder({
       playlistId: item.id,
       anchorId: anchor?.id,
@@ -491,11 +564,42 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
     }
   }
 
-  private moveTrackToChildPlaylist(track: Track, child: Playlist) {
-    this.playlistStore.addNewTracks({
-      [child.id]: [track.id],
-    });
-    this.removeTrackFromPlaylist(track);
+  private moveTrackToChildPlaylist(track: Track, targetChild: Playlist) {
     this.showMoveToChild.set(false);
+    const sourceIds = this.resolveSourcePlaylistIds(track.id, targetChild.id);
+
+    this.playlistService
+      .addTracks({
+        [targetChild.id]: [track.id],
+      })
+      .pipe(
+        switchMap((addedMap) => {
+          if (!sourceIds.length) {
+            return of(Array.from(addedMap.values()));
+          }
+          return from(sourceIds).pipe(
+            concatMap((sourceId) =>
+              this.playlistService.removeTracks(sourceId, [track.id])
+            ),
+            toArray(),
+            map((removedPlaylists) => [
+              ...Array.from(addedMap.values()),
+              ...removedPlaylists,
+            ])
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe({
+        next: (updatedPlaylists) => {
+          this.playlistStore.syncPlaylists(updatedPlaylists);
+          this.playlistStore.load(this.playlistStore.lastLoadQuery());
+          this.playlistTracksStore.load(this.loadQuery());
+          this.playlistToastService.showTracksAddedSuccess();
+        },
+        error: (err) => {
+          this.playlistToastService.showTracksAddedError(err);
+        },
+      });
   }
 }

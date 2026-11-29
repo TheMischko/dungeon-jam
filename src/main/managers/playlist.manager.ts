@@ -191,14 +191,6 @@ export class PlaylistManager {
         OrderableEntityType.Playlist,
         PlaylistOrderContext.Landing
       );
-      if (query.parentPlaylistId) {
-        await this.displayOrderManager.appendEntity(
-          createdPlaylist.id,
-          OrderableEntityType.Playlist,
-          PlaylistOrderContext.Parent,
-          query.parentPlaylistId
-        );
-      }
 
       this.emitSyncEvent('updated', undefined, ipcEvent?.processId);
       if (query.parentPlaylistId) {
@@ -328,6 +320,12 @@ export class PlaylistManager {
       dateUpdated: new Date(),
     };
     try {
+      if (query.parentPlaylistId) {
+        await this.assertNoParentCycle(
+          query.parentPlaylistId,
+          updatedPlaylist.id
+        );
+      }
       await this.playlistProvider.replaceRecord(updatedPlaylist);
       await this.setParentOwnership(
         query.parentPlaylistId,
@@ -386,8 +384,15 @@ export class PlaylistManager {
       await this.imageManager.deleteImage(playlist.imageUrl);
     }
 
+    const parentId = playlist.ownershipId;
+    const hadChildren = !!playlist.childrenIds?.length;
+
     // 1. Remove this playlist from its parent (if it was a child)
-    await this.removeParentOwnership(playlistId, ipcEvent);
+    const removedParentId = await this.removeParentOwnership(
+      playlistId,
+      ipcEvent
+    );
+    const effectiveParentId = parentId ?? removedParentId;
 
     // 2. Clear ownershipId on all children (if it was a parent)
     if (playlist.childrenIds?.length) {
@@ -399,6 +404,27 @@ export class PlaylistManager {
           await this.playlistProvider.replaceRecord(childWithoutOwnership);
         }
       }
+    }
+
+    await this.displayOrderManager.removeFromCollection(
+      playlistId,
+      OrderableEntityType.Playlist,
+      PlaylistOrderContext.Landing
+    );
+    if (effectiveParentId) {
+      await this.displayOrderManager.removeFromCollection(
+        playlistId,
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        effectiveParentId
+      );
+    }
+    if (hadChildren) {
+      await this.displayOrderManager.deleteCollection(
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        playlistId
+      );
     }
     await this.playlistProvider.deleteOne('id', playlistId);
     this.emitSyncEvent('updated', undefined, ipcEvent?.processId);
@@ -506,6 +532,58 @@ export class PlaylistManager {
     };
   }
 
+  private async assertNoParentCycle(
+    parentId: string | null | undefined,
+    childId: string
+  ): Promise<void> {
+    if (!parentId) {
+      return;
+    }
+    if (parentId === childId) {
+      throw createAppError(
+        ErrorCode.GenericError,
+        'Playlist cannot be its own parent.'
+      );
+    }
+    const allPlaylists = await this.playlistProvider.getAll();
+    const playlistMap = new Map(allPlaylists.map((p) => [p.id, p]));
+    const visited = new Set<string>();
+    const stack = [childId];
+
+    while (stack.length > 0) {
+      const currentId = stack.pop()!;
+      if (visited.has(currentId)) {
+        continue;
+      }
+      visited.add(currentId);
+      const current = playlistMap.get(currentId);
+      for (const descId of current?.childrenIds ?? []) {
+        if (descId === parentId) {
+          throw createAppError(
+            ErrorCode.GenericError,
+            'Cannot set a descendant playlist as parent.'
+          );
+        }
+        if (!visited.has(descId)) {
+          stack.push(descId);
+        }
+      }
+      for (const candidate of allPlaylists) {
+        if (candidate.ownershipId === currentId) {
+          if (candidate.id === parentId) {
+            throw createAppError(
+              ErrorCode.GenericError,
+              'Cannot set a descendant playlist as parent.'
+            );
+          }
+          if (!visited.has(candidate.id)) {
+            stack.push(candidate.id);
+          }
+        }
+      }
+    }
+  }
+
   private async setParentOwnership(
     parentId: string | null | undefined,
     childId: string,
@@ -515,9 +593,18 @@ export class PlaylistManager {
       return;
     }
 
-    await this.removeParentOwnership(childId, ipcEvent);
+    await this.assertNoParentCycle(parentId, childId);
 
     if (parentId === null) {
+      const oldParentId = await this.removeParentOwnership(childId, ipcEvent);
+      if (oldParentId) {
+        await this.displayOrderManager.removeFromCollection(
+          childId,
+          OrderableEntityType.Playlist,
+          PlaylistOrderContext.Parent,
+          oldParentId
+        );
+      }
       return;
     }
 
@@ -531,6 +618,23 @@ export class PlaylistManager {
       return;
     }
 
+    if (
+      childPlaylist.ownershipId === parentPlaylist.id &&
+      parentPlaylist.childrenIds?.includes(childId)
+    ) {
+      return;
+    }
+
+    const oldParentId = await this.removeParentOwnership(childId, ipcEvent);
+    if (oldParentId && oldParentId !== parentId) {
+      await this.displayOrderManager.removeFromCollection(
+        childId,
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        oldParentId
+      );
+    }
+
     if (childPlaylist.ownershipId !== parentPlaylist.id) {
       const updatedChild: Playlist = {
         ...childPlaylist,
@@ -539,16 +643,29 @@ export class PlaylistManager {
       await this.playlistProvider.replaceRecord(updatedChild);
     }
 
-    if (parentPlaylist.childrenIds?.includes(childId)) {
-      return;
+    if (!parentPlaylist.childrenIds?.includes(childId)) {
+      const updatedParent: Playlist = {
+        ...parentPlaylist,
+        childrenIds: [...(parentPlaylist.childrenIds ?? []), childId],
+      };
+      await this.playlistProvider.replaceRecord(updatedParent);
+      this.emitSyncEvent('updated', updatedParent.id, ipcEvent?.processId);
     }
 
-    const updatedParent: Playlist = {
-      ...parentPlaylist,
-      childrenIds: [...(parentPlaylist.childrenIds ?? []), childId],
-    };
-    await this.playlistProvider.replaceRecord(updatedParent);
-    this.emitSyncEvent('updated', updatedParent.id, ipcEvent?.processId);
+    const existingOrderedIds =
+      await this.displayOrderManager.getOrderedEntityIds(
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        parentId
+      );
+    if (!existingOrderedIds.includes(childId)) {
+      await this.displayOrderManager.appendEntity(
+        childId,
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        parentId
+      );
+    }
   }
 
   public static __resetForTests(): void {
@@ -646,9 +763,10 @@ export class PlaylistManager {
   private async removeParentOwnership(
     childId: string,
     ipcEvent?: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
-  ) {
+  ): Promise<string | undefined> {
     const playlists = await this.getAll({});
     const child = playlists.find((playlist) => playlist.id === childId);
+    const oldOwnershipId = child?.ownershipId;
     if (child && child.ownershipId) {
       const { ownershipId, ...childWithoutOwnership } = child;
       await this.playlistProvider.replaceRecord(childWithoutOwnership);
@@ -658,7 +776,7 @@ export class PlaylistManager {
       playlist.childrenIds?.includes(childId)
     );
     if (!parent) {
-      return;
+      return oldOwnershipId;
     }
     const childrenIds = parent.childrenIds!.filter((id) => id !== childId);
     await this.playlistProvider.replaceRecord({
@@ -666,6 +784,7 @@ export class PlaylistManager {
       childrenIds,
     });
     this.emitSyncEvent('updated', parent.id, ipcEvent?.processId);
+    return parent.id ?? oldOwnershipId;
   }
 
   private async ensureParentOrderContext(parentId: string) {

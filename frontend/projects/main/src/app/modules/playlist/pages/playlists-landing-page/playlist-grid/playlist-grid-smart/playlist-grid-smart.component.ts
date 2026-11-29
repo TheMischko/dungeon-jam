@@ -15,8 +15,6 @@ import { Playlist, PlaylistUpdateQuery } from '@shared/models/playlist.model';
 import { SortDirection } from '@shared/models/common.model';
 import { QueryRequest } from '@shared/models/request.model';
 import { PlaylistStore } from '@general/stores/playlist.store';
-import { Router } from '@angular/router';
-import { playlistRouteStrings } from '../../../../playlist-route-strings';
 import { PlaybackService } from '../../../../../../services/playback.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { forkJoin, map, Observable, of, take, tap } from 'rxjs';
@@ -40,6 +38,8 @@ import {
   DisplayOrder,
   DisplayOrderPlacement,
 } from '@shared/models/display-order.model';
+import { RedirectService } from '@general';
+import { RedirectPath } from '@shared/models/redirect.model';
 
 @Component({
   selector: 'app-playlist-grid-smart',
@@ -53,7 +53,7 @@ export class PlaylistGridSmartComponent implements OnInit {
   readonly tagsStore = inject(TagsStore);
   readonly playbackService = inject(PlaybackService);
   readonly trackService = inject(TrackService);
-  readonly router = inject(Router);
+  readonly redirectService = inject(RedirectService);
   readonly imageApiService = inject(ImageApiService);
 
   readonly showControls = input<boolean>(true);
@@ -146,7 +146,10 @@ export class PlaylistGridSmartComponent implements OnInit {
 
     effect(() => {
       const playlists = this.playlistStore.entities();
-      const orderMap = this.playlistStore.latestOrderMap();
+      const parentId = this.parentId();
+      const orderMap = parentId
+        ? this.playlistStore.parentOrderMaps()[parentId]
+        : this.playlistStore.latestOrderMap();
       this.playlists.set(this.orderPlaylists(playlists, orderMap));
       if (!playlists?.length) {
         return;
@@ -190,7 +193,7 @@ export class PlaylistGridSmartComponent implements OnInit {
     this.playbackService.pause();
   }
 
-  async onPlaylistClick(playlistId: string) {
+  onPlaylistClick(playlistId: string) {
     if (this.itemSelectable()) {
       const next =
         this.selectedPlaylist()?.id === playlistId
@@ -202,16 +205,15 @@ export class PlaylistGridSmartComponent implements OnInit {
       this.selected.emit(next);
     }
     if (this.itemDetailNavigation()) {
-      await this.showPlaylistDetails(playlistId);
+      this.showPlaylistDetails(playlistId);
     }
   }
 
-  async showPlaylistDetails(playlistId: string) {
-    await this.router.navigate([
-      playlistRouteStrings.playlists,
-      playlistRouteStrings.detail,
-      playlistId,
-    ]);
+  showPlaylistDetails(playlistId: string) {
+    this.redirectService.triggerRedirect({
+      path: RedirectPath.PLAYLISTS,
+      params: { playlistId },
+    });
   }
 
   private updateImageMap(playlists: Playlist[]): Observable<void> {

@@ -6,7 +6,7 @@ import { Logger } from '../utils/logger';
 export class EntitySyncManager {
   private static _instance: EntitySyncManager;
 
-  private static logger = new Logger('EntitySyncManager', 'blue');
+  private logger = new Logger('EntitySyncManager', 'blue');
 
   constructor(private viewManager: ViewManager) {}
 
@@ -19,7 +19,7 @@ export class EntitySyncManager {
   }
 
   public emitSyncEvent(event: EntitySyncEvent, senderId?: number): void {
-    EntitySyncManager.logger.log(`Emitting Sync event for ${event.entityType}`, { event });
+    this.logger.log(`Emitting Sync event for ${event.entityType}`, { event });
     this.viewManager.broadcast(
       EntitySyncChannel.CHANGED,
       senderId ?? null,

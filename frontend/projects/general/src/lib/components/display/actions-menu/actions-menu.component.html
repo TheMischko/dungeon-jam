@@ -1,7 +1,7 @@
 @if (title()) {
   <h3 class="menu-title">{{ title() }}</h3>
 }
-@for (config of config(); track config.text) {
+@for (config of config(); track $index) {
   <button
     mat-menu-item
     (click)="actionClicked(item(), config, $event)"

@@ -16,7 +16,7 @@
   <div
     class="grid-content"
     cdkDropList
-    cdkDropListOrientation="mixed"
+    [cdkDropListOrientation]="dropListOrientation()"
     [cdkDropListData]="dataSet()"
     (cdkDropListDropped)="playlistDropped($event)"
   >

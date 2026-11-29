@@ -70,16 +70,47 @@ export class PlaylistSelectComponent implements OnInit, ControlValueAccessor {
   readonly matchedIds = signal<Set<string> | null>(null);
 
   readonly playlistOptions = computed<PlaylistSelectOption[]>(() => {
+    const playlists = this.playlists();
     const omitPlaylist = this.omitPlaylist();
     const matchedIds = this.matchedIds();
-    const fullOptions = sortAndGroupPlaylists(this.playlists());
+    const fullOptions = sortAndGroupPlaylists(playlists);
     const matchedOptions = matchedIds
       ? fullOptions.filter((o) => matchedIds.has(o.playlist.id))
       : fullOptions;
-    if (omitPlaylist) {
-      return matchedOptions.filter((p) => p.playlist.id !== omitPlaylist.id);
+
+    if (!omitPlaylist) {
+      return matchedOptions;
     }
-    return matchedOptions;
+
+    const playlistMap = new Map(playlists.map((p) => [p.id, p]));
+    const omittedIds = new Set<string>();
+    const stack = [omitPlaylist.id];
+
+    while (stack.length > 0) {
+      const currentId = stack.pop()!;
+      if (omittedIds.has(currentId)) {
+        continue;
+      }
+      omittedIds.add(currentId);
+      const current =
+        playlistMap.get(currentId) ??
+        (currentId === omitPlaylist.id ? omitPlaylist : undefined);
+      for (const childId of current?.childrenIds ?? []) {
+        if (!omittedIds.has(childId)) {
+          stack.push(childId);
+        }
+      }
+      for (const candidate of playlists) {
+        if (
+          candidate.ownershipId === currentId &&
+          !omittedIds.has(candidate.id)
+        ) {
+          stack.push(candidate.id);
+        }
+      }
+    }
+
+    return matchedOptions.filter((o) => !omittedIds.has(o.playlist.id));
   });
 
   readonly playlistIdMap = computed(() => {

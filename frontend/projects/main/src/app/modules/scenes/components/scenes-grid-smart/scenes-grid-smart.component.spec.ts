@@ -4,8 +4,9 @@ import { Scene } from '@shared/models/scene.model';
 import { DisplayOrderPlacement } from '@shared/models/display-order.model';
 import { ScenesStore } from '@general/stores/scenes.store';
 import { vi } from 'vitest';
-
 import { ScenesGridSmartComponent } from './scenes-grid-smart.component';
+import { RedirectService } from '@general';
+import { RedirectPath } from '@shared/models/redirect.model';
 
 describe('ScenesGridSmartComponent', () => {
   let component: ScenesGridSmartComponent;
@@ -62,6 +63,22 @@ describe('ScenesGridSmartComponent', () => {
       entityId: 'scene-2',
       anchorEntityId: 'scene-1',
       placement: DisplayOrderPlacement.BEFORE,
+    });
+  });
+
+  it('should redirect to the selected scene', () => {
+    const redirectService = TestBed.inject(RedirectService);
+    vi.spyOn(redirectService, 'triggerRedirect');
+    const scene = {
+      id: 'scene-1',
+      name: 'Test Scene',
+    } as Scene;
+
+    component.navigateToDetail(scene);
+
+    expect(redirectService.triggerRedirect).toHaveBeenCalledWith({
+      path: RedirectPath.SCENES,
+      params: { sceneId: scene.id },
     });
   });
 });
