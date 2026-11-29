@@ -1,8 +1,9 @@
-import { effect, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, NgZone } from '@angular/core';
 import { RedirectService } from '@general';
 import { Router } from '@angular/router';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { RedirectPath } from '@shared/models/redirect.model';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { RedirectPath, RedirectRequest } from '@shared/models/redirect.model';
 import { playlistRouteStrings } from '../modules/playlist/playlist-route-strings';
 import { routesStrings } from '../routes-strings';
 import { libraryRouteStrings } from '../modules/library/library-route-strings';
@@ -18,8 +19,9 @@ import { sessionsRouteStrings } from '../modules/sessions/sessions-route-strings
 export class RoutingListenerService {
   private readonly redirectService = inject(RedirectService);
   private readonly router = inject(Router);
+  private readonly ngZone = inject(NgZone);
+  private readonly destroyRef = inject(DestroyRef);
 
-  private readonly redirect = toSignal(this.redirectService.redirect$);
   private isInitialized = false;
 
   constructor() {}
@@ -29,12 +31,20 @@ export class RoutingListenerService {
       return;
     }
 
-    effect(async () => {
-      const redirect = this.redirect();
-      if (!redirect) {
-        return;
-      }
+    this.redirectService.redirect$
+      .pipe(
+        filter((redirect): redirect is RedirectRequest => redirect !== null),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((redirect) => {
+        void this.ngZone.run(() => this.navigateForRedirect(redirect));
+      });
 
+    this.isInitialized = true;
+  }
+
+  private async navigateForRedirect(redirect: RedirectRequest): Promise<void> {
+    try {
       switch (redirect.path) {
         // Home
         case RedirectPath.HOME:
@@ -139,8 +149,8 @@ export class RoutingListenerService {
           console.error(`Unknow redirect to: ${redirect.path}`);
           break;
       }
-    });
-
-    this.isInitialized = true;
+    } catch (error) {
+      console.error(`Failed to navigate for redirect "${redirect.path}":`, error);
+    }
   }
 }
