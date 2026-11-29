@@ -106,20 +106,6 @@ export class ScenesGridComponent {
     this.selected.emit(this.selectedItems());
   }
 
-  tagsNameMap = computed(() => {
-    const tagsMap = this.tagsMap();
-    return Object.keys(this.tagsMap()).reduce(
-      (map, tagId) => {
-        const tag = tagsMap[tagId];
-        return {
-          ...map,
-          [tag.title]: tag,
-        };
-      },
-      {} as Record<string, Tag>
-    );
-  });
-
   readonly SceneIcon = iconSet.AudioWaveIcon;
   readonly PlayingIcon = volumeIconSet.NormalIcon;
   readonly PlayIcon = iconSet.PlayIcon;
@@ -134,11 +120,10 @@ export class ScenesGridComponent {
   }
 
   getSceneTags(scene: Scene): Tag[] {
-    return scene.tags
-      .map((tag) => {
-        return this.tagsNameMap()?.[tag];
-      })
-      .filter((t) => !!t);
+    const tagsMap = this.tagsMap();
+    return (scene.tags ?? [])
+      .map((tagId) => tagsMap?.[tagId])
+      .filter((t): t is Tag => !!t);
   }
 
   protected onOverlayButtonClick(event: PointerEvent, scene: Scene) {

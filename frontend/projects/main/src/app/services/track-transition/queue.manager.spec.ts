@@ -80,4 +80,19 @@ describe('QueueManager', () => {
     expect(upcoming.length).toBe(9);
     expect(upcoming.map((item) => item.track.id)).not.toContain('track-3');
   });
+
+  it('clears injected playNext tracks when replaceUpcomingQueue is called', async () => {
+    manager.setShuffle(false);
+    manager.setQueue(tracks.slice(0, 3));
+    manager.injectNextTrack(tracks[9]);
+
+    manager.replaceUpcomingQueue([tracks[4], tracks[5]]);
+
+    const upcoming = await firstValueFrom(manager.queue$);
+    expect(upcoming.map((item) => item.track.id)).toEqual([
+      'track-5',
+      'track-6',
+    ]);
+    expect(upcoming.some((item) => item.isInjected)).toBe(false);
+  });
 });

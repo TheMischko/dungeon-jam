@@ -43,13 +43,13 @@
       <ng-content select="hovering-content" />
     }
   </div>
-  <div class="properties">
+  <div class="properties" [ngStyle]="propertiesSizeStyle()">
     <div libScrollOverflowText class="title" [ngStyle]="titleSizeStyle()">
       {{ title() }}
     </div>
-    @if (tags(); as tags) {
-      <div class="tags">
-        @for (tag of tags; track tag.title) {
+    @if (tags()?.length) {
+      <div libScrollOverflowText class="tags" [ngStyle]="tagsSizeStyle()">
+        @for (tag of tags()!; track tag.title) {
           <span class="tag">{{ tag.title }}</span>
         }
       </div>

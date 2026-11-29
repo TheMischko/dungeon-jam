@@ -23,7 +23,7 @@ import {
   MatAutocompleteSelectedEvent,
   MatAutocompleteTrigger,
 } from '@angular/material/autocomplete';
-import { map, startWith } from 'rxjs';
+import { startWith } from 'rxjs';
 import {
   PlaylistSelectOption,
   sortAndGroupPlaylists,
@@ -67,7 +67,11 @@ export class PlaylistSelectComponent implements OnInit, ControlValueAccessor {
   readonly playlists = this.playlistStore.entities;
   readonly loading = this.playlistStore.loading;
 
-  readonly matchedIds = signal<Set<string> | null>(null);
+  readonly searchQuery = signal<string>('');
+  readonly matchedIds = computed<Set<string> | null>(() => {
+    const query = this.searchQuery().trim();
+    return query ? this.getMatchingIds(query) : null;
+  });
 
   readonly playlistOptions = computed<PlaylistSelectOption[]>(() => {
     const playlists = this.playlists();
@@ -118,17 +122,10 @@ export class PlaylistSelectComponent implements OnInit, ControlValueAccessor {
   });
 
   constructor() {
-    this.textControl.valueChanges
-      .pipe(
-        startWith(''),
-        map((value) => {
-          const name = typeof value === 'string' ? value : value?.name;
-          return name ? this.getMatchingIds(name) : null;
-        })
-      )
-      .subscribe((matchedIds) => {
-        this.matchedIds.set(matchedIds);
-      });
+    this.textControl.valueChanges.pipe(startWith('')).subscribe((value) => {
+      const name = typeof value === 'string' ? value : '';
+      this.searchQuery.set(name);
+    });
   }
 
   ngOnInit() {
@@ -139,9 +136,7 @@ export class PlaylistSelectComponent implements OnInit, ControlValueAccessor {
 
   protected setValueFromSelect(event: MatAutocompleteSelectedEvent) {
     const newVal = event.option.value as Playlist | null;
-    this.value.set(newVal);
-    this.textControl.setValue(newVal, { emitEvent: false });
-    this.valueChanged?.(newVal);
+    this.commitValue(newVal);
     this.touched?.();
   }
 
@@ -156,11 +151,16 @@ export class PlaylistSelectComponent implements OnInit, ControlValueAccessor {
     const currentValue = this.textControl.value;
 
     if (typeof currentValue === 'string') {
-      const match = this.findExactMatch(currentValue);
-      if (match) {
-        this.commitValue(match);
+      if (currentValue.trim() === '') {
+        this.commitValue(null);
       } else {
-        this.textControl.setValue(this.value(), { emitEvent: false });
+        const match = this.findExactMatch(currentValue);
+        if (match) {
+          this.commitValue(match);
+        } else {
+          this.textControl.setValue(this.value(), { emitEvent: false });
+          this.searchQuery.set('');
+        }
       }
     }
 
@@ -181,6 +181,7 @@ export class PlaylistSelectComponent implements OnInit, ControlValueAccessor {
   private commitValue(newVal: Playlist | null): void {
     this.value.set(newVal);
     this.textControl.setValue(newVal, { emitEvent: false });
+    this.searchQuery.set('');
     this.valueChanged?.(newVal);
   }
 

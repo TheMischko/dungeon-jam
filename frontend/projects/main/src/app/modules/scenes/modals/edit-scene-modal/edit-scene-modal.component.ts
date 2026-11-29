@@ -18,8 +18,12 @@ import {
 })
 export class EditSceneModalComponent {
   readonly dialog = inject(MatDialogRef<void, SceneInsertQuery>);
-  readonly dialogData = inject<EditSceneModalData>(MAT_DIALOG_DATA);
+  readonly dialogData = inject<EditSceneModalData | undefined>(
+    MAT_DIALOG_DATA,
+    { optional: true }
+  );
 
+  readonly isEditMode = !!this.dialogData?.formData;
   readonly form: SceneForm = createSceneForm(this.dialogData?.formData ?? {});
 
   cancel(): void {

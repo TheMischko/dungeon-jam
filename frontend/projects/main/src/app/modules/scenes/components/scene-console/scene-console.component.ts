@@ -144,13 +144,23 @@ export class SceneConsoleComponent {
     if (!scene || this.loading()) {
       return '';
     }
-    if (scene.playlistId === null) {
+    if (!scene.playlistId) {
       return 'This scene has no playlist attached yet.';
     }
 
     const playlist = this.playlist();
-    if (playlist && playlist.trackIds.length === 0) {
+    if (!playlist) {
+      return 'No playlist data available.';
+    }
+
+    const hasChildrenWithInclude =
+      !!scene.includeChildrenTracks && !!playlist.childrenIds?.length;
+    if (playlist.trackIds.length === 0 && !hasChildrenWithInclude) {
       return 'The assigned playlist is empty.';
+    }
+
+    if (this.tracks().length === 0) {
+      return 'No matching tracks found.';
     }
 
     return 'No playlist data available.';

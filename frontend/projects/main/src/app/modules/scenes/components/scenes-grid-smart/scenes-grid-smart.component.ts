@@ -11,11 +11,12 @@ import {
   signal,
 } from '@angular/core';
 import { ScenesStore } from '@general/stores/scenes.store';
+import { SceneApiService } from '@general/services/scene-api.service';
 import { QueryOptions } from '@shared/models/request.model';
 import { ScenesGridComponent } from '../scenes-grid/scenes-grid.component';
 import { ImageApiService } from '@general/services/image-api.service';
 import { Scene } from '@shared/models/scene.model';
-import { forkJoin, map, Observable, of, tap } from 'rxjs';
+import { catchError, EMPTY, forkJoin, map, Observable, of, tap } from 'rxjs';
 import { TagsStore } from '@general/stores/tags.store';
 import { PlaybackService } from '../../../../services/playback.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -28,7 +29,7 @@ import {
   DisplayOrder,
   DisplayOrderPlacement,
 } from '@shared/models/display-order.model';
-import { CdkDragDrop } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { PlaylistStore } from '@general/stores/playlist.store';
 import { RedirectService } from '@general';
 import { RedirectPath } from '@shared/models/redirect.model';
@@ -42,6 +43,7 @@ import { RedirectPath } from '@shared/models/redirect.model';
 })
 export class ScenesGridSmartComponent implements OnInit {
   private readonly scenesStore = inject(ScenesStore);
+  private readonly sceneApiService = inject(SceneApiService);
   private readonly imageApiService = inject(ImageApiService);
   private readonly tagsStore = inject(TagsStore);
   private readonly redirectService = inject(RedirectService);
@@ -63,6 +65,7 @@ export class ScenesGridSmartComponent implements OnInit {
 
   readonly scenesLoading = this.scenesStore.loading;
   readonly scenes = signal<Scene[]>([]);
+  private readonly selectableFilteredScenes = signal<Scene[] | null>(null);
   readonly imageMap = signal<Record<string, string | null>>({});
   readonly tagMap = this.tagsStore.entityMap;
   readonly searchFilter = signal<string>('');
@@ -89,7 +92,30 @@ export class ScenesGridSmartComponent implements OnInit {
     });
 
     effect(() => {
-      const scenes = this.scenesStore.entities();
+      if (!this.itemSelectable()) {
+        this.selectableFilteredScenes.set(null);
+        return;
+      }
+      const search = this.searchFilter().trim();
+      if (!search) {
+        this.selectableFilteredScenes.set(null);
+        return;
+      }
+      const sub = this.sceneApiService
+        .getAll({ search })
+        .pipe(catchError(() => EMPTY))
+        .subscribe((results) => {
+          this.selectableFilteredScenes.set(results);
+        });
+      return () => sub.unsubscribe();
+    });
+
+    effect(() => {
+      const storeScenes = this.scenesStore.entities();
+      const scenes =
+        this.itemSelectable() && this.selectableFilteredScenes() !== null
+          ? this.selectableFilteredScenes()!
+          : storeScenes;
       const orderMap = this.scenesStore.latestOrderMap();
       this.scenes.set(
         [...scenes].sort((a, b) =>
@@ -108,8 +134,14 @@ export class ScenesGridSmartComponent implements OnInit {
   }
 
   ngOnInit() {
-    this.scenesStore.loadAll(this.currentQuery);
-    if (!this.tagsStore.initialized) {
+    if (this.itemSelectable()) {
+      if (!this.scenesStore.entities().length && !this.scenesStore.loading()) {
+        this.scenesStore.loadAll({});
+      }
+    } else {
+      this.scenesStore.loadAll(this.currentQuery);
+    }
+    if (!this.tagsStore.initialized()) {
       this.tagsStore.loadAll({});
     }
 
@@ -203,6 +235,12 @@ export class ScenesGridSmartComponent implements OnInit {
     if (!item || !anchor) {
       return;
     }
+
+    this.scenes.update((current) => {
+      const updated = [...current];
+      moveItemInArray(updated, event.previousIndex, event.currentIndex);
+      return updated;
+    });
 
     this.scenesStore.changeRelativeOrder({
       entityId: item.id,

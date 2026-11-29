@@ -83,7 +83,9 @@
   justify-content: flex-start;
   user-select: none;
 
-  margin-bottom: -3rem;
+  &.has-controls {
+    margin-bottom: -3rem;
+  }
 
   .header-playlist-section {
     display: flex;
@@ -103,14 +105,16 @@
 }
 
 .assign-playlist-button {
-  margin: -1rem auto 0;
+  flex-shrink: 0;
+  margin: -0.5rem auto 0.5rem;
   max-width: 40%;
 }
 
 .console-content {
-  flex: 1;
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: 60% 40%;
+  grid-template-rows: minmax(0, 1fr);
   column-gap: 1rem;
   overflow: hidden;
   padding: 1rem;

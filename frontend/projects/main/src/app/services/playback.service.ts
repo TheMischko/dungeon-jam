@@ -174,6 +174,13 @@ export class PlaybackService {
   async replaceQueue(tracks: Track[], metadata?: PlayMetadata) {
     this.trackTransitionService.nextTrack.getValue()?.dispose();
     this.trackTransitionService.nextTrack.next(undefined);
+    if (tracks.length === 0) {
+      this.queueManager.reset();
+      this.queueManager.replaceUpcomingQueue([]);
+      this.metadata.next({});
+      await this.trackTransitionService.stop();
+      return;
+    }
     this.metadata.next(metadata ?? {});
     if (this.trackTransitionService.activeTrack.getValue()) {
       this.queueManager.replaceUpcomingQueue(tracks);

@@ -151,6 +151,7 @@ export class QueueManager {
   replaceUpcomingQueue(tracks: Track[]) {
     this.trackList.next(tracks);
     this.queue.next(this.currentShuffle ? shuffleList(tracks) : [...tracks]);
+    this.playNext.next([]);
     this.currentIndex.next(undefined);
     this.history.next([]);
   }

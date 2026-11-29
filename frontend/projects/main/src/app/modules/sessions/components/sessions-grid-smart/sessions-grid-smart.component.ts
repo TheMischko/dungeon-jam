@@ -8,7 +8,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { CdkDragDrop } from '@angular/cdk/drag-drop';
+import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
 import { SessionStore } from '@general/stores/session.store';
 import { QueryOptions } from '@shared/models/request.model';
 import { SessionsGridComponent } from '../sessions-grid/sessions-grid.component';
@@ -81,7 +81,6 @@ export class SessionsGridSmartComponent implements OnInit {
     if (newIndex < 0 || newIndex > maxIndex) {
       return;
     }
-    console.log(newIndex);
     this.currentSizeIndex.set(newIndex);
   }
 
@@ -103,6 +102,12 @@ export class SessionsGridSmartComponent implements OnInit {
     if (!item || !anchor) {
       return;
     }
+
+    this.sessions.update((current) => {
+      const updated = [...current];
+      moveItemInArray(updated, event.previousIndex, event.currentIndex);
+      return updated;
+    });
 
     this.sessionStore.changeRelativeOrder({
       entityId: item.id,

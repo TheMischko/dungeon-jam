@@ -9,6 +9,8 @@ import { PlaylistInsertQuery } from '@shared/models/playlist.model';
 import { createPlaylist, addTracksToPlaylists } from '../../apis/playlists.api';
 import { createSoundEffect } from '../../apis/sound-effects.api';
 import { SoundEffectCreateData } from '@shared/models/sound-effect.model';
+import { createScene } from '../../apis/scenes.api';
+import { createSession } from '../../apis/sessions.api';
 
 @binding([TestContext])
 export class DataPreparationSteps extends BaseSteps {
@@ -160,6 +162,56 @@ export class DataPreparationSteps extends BaseSteps {
       tags: [],
     };
     await createSoundEffect(this.page.page, data);
+  }
+
+  @given(
+    'there is a playlist prepared called {string} with image fixture {string} and track fixture {string}'
+  )
+  async preparePlaylistWithImageAndTrack(
+    playlistName: string,
+    imageFixture: string,
+    trackFixture: string
+  ): Promise<void> {
+    const imagePath = path.join(
+      __dirname,
+      `../../fixtures/images/${imageFixture}`
+    );
+    const playlist = await createPlaylist(this.page.page, {
+      name: playlistName,
+      imageUrl: imagePath,
+      tags: [],
+    });
+
+    const soundPath = path.join(
+      __dirname,
+      `../../fixtures/sounds/${trackFixture}.mp3`
+    );
+    const audioTracks = await fetchAudioTrackData(this.page.page, [soundPath]);
+    const track = audioTracks[0];
+    const createdTrack = await createTrack(this.page.page, {
+      name: track.title,
+      url: soundPath,
+      duration: track.length,
+    });
+
+    await addTracksToPlaylists(this.page.page, {
+      [playlist.id]: [createdTrack.id],
+    });
+  }
+
+  @given('there is a scene prepared called {string}')
+  async prepareScene(sceneName: string): Promise<void> {
+    await createScene(this.page.page, {
+      name: sceneName,
+      tags: [],
+    });
+  }
+
+  @given('there is a session prepared called {string}')
+  async prepareSession(sessionName: string): Promise<void> {
+    await createSession(this.page.page, {
+      name: sessionName,
+    });
   }
 }
 

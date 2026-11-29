@@ -208,4 +208,40 @@ describe('ScenePlayerService', () => {
       sceneId: 'scene-no-tracks',
     });
   });
+
+  it('forwards includeChildrenTracks when playScene is called', async () => {
+    const trackService = TestBed.inject(TrackService);
+    scene1.includeChildrenTracks = true;
+
+    await firstValueFrom(service.playScene('scene-1', 'session-1'));
+
+    expect(trackService.getTracksByPlaylist).toHaveBeenCalledWith({
+      playlistId: 'playlist-1',
+      includeChildren: true,
+    });
+    scene1.includeChildrenTracks = undefined;
+  });
+
+  it('tracks playingSceneId when starting an ambience-only scene via playScene', async () => {
+    const ambienceOnlyScene: Scene = {
+      id: 'scene-ambience-only',
+      name: 'Ambience Only',
+      playlistId: null,
+      ambience: [{ soundEffectId: 'sfx-1', volume: 0.7 }],
+      stingers: [],
+      tags: [],
+    } as unknown as Scene;
+    const scenesStore = TestBed.inject(ScenesStore) as any;
+    vi.spyOn(scenesStore, 'entityMap').mockReturnValue({
+      'scene-ambience-only': ambienceOnlyScene,
+    });
+
+    await firstValueFrom(service.playScene('scene-ambience-only'));
+
+    expect(service.playingSceneId()).toBe('scene-ambience-only');
+    expect(mockSoundEffectsPlayerService.playEffect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'sfx-1', volume: 0.7 }),
+      true
+    );
+  });
 });

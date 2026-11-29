@@ -17,6 +17,7 @@ $animation-fn: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   .wrapper {
     max-height: inherit;
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -49,6 +50,8 @@ $animation-fn: cubic-bezier(0.25, 0.46, 0.45, 0.94);
     justify-content: stretch;
     width: 100%;
     gap: 1rem;
+    padding-bottom: 0.25rem;
+    box-sizing: border-box;
 
     .buttons {
       display: flex;
@@ -62,6 +65,9 @@ $animation-fn: cubic-bezier(0.25, 0.46, 0.45, 0.94);
 @mixin base-form() {
   display: flex;
   flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   gap: 0.5rem;
   padding: 1rem;
 }

@@ -129,12 +129,14 @@ export class SceneConsoleSmartComponent implements OnInit {
   });
 
   readonly scenePlaying = computed(() => {
+    const sceneId = this.scene().id;
     const playbackState = this.playbackState();
-    if (!playbackState) {
-      return false;
-    }
-    const playingSceneId = playbackState.sceneId;
-    return playingSceneId === this.scene().id;
+    const musicPlayingForScene =
+      !!playbackState?.isPlaying && playbackState.sceneId === sceneId;
+    const ambiencePlayingForScene =
+      this.scenePlayerService.playingSceneId?.() === sceneId &&
+      this.ambiencePlaying();
+    return musicPlayingForScene || ambiencePlayingForScene;
   });
 
   readonly playMap = computed(() => {
@@ -437,8 +439,10 @@ export class SceneConsoleSmartComponent implements OnInit {
   protected async playSceneTrack(track: Track) {
     const restOfSceneTracks = this.tracks().filter((t) => t.id !== track.id);
     this.playbackService.pause();
+    const sessionId = this.sessionId();
     await this.playbackService.play(track, restOfSceneTracks, {
       sceneId: this.scene().id,
+      ...(sessionId && { sessionId }),
     });
   }
 
@@ -539,7 +543,6 @@ export class SceneConsoleSmartComponent implements OnInit {
     dialogRef.afterClosed$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((result) => {
-        console.log('Selected playlist: ', result);
         this.handlePlaylistSelected(result);
       });
   }

@@ -51,6 +51,12 @@ export class DisplayOrderManager {
     );
   }
 
+  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const next = this.replaceQueue.then(task, task);
+    this.replaceQueue = next;
+    return next;
+  }
+
   public async getOrderMap(
     entityType: OrderableEntityType,
     contextType: string,
@@ -62,10 +68,7 @@ export class DisplayOrderManager {
       contextId
     );
 
-    return orderEntities.reduce((map, entity) => {
-      map.set(entity.entityId, entity);
-      return map;
-    }, new Map<string, DisplayOrder>());
+    return this.toOrderMap(orderEntities);
   }
 
   public async getOrderedEntityIds(
@@ -90,7 +93,246 @@ export class DisplayOrderManager {
     contextType: string,
     contextId?: string
   ): Promise<void> {
-    const orderedEntityList = await this.getOrderedEntityIds(
+    await this.enqueue(() =>
+      this.appendEntityUnlocked(entityId, entityType, contextType, contextId)
+    );
+  }
+
+  public async setDisplayOrder(
+    entityId: string,
+    newOrder: number,
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<void> {
+    await this.enqueue(() =>
+      this.setDisplayOrderUnlocked(
+        entityId,
+        newOrder,
+        entityType,
+        contextType,
+        contextId
+      )
+    );
+  }
+
+  public async setRelativeDisplayOrder(
+    query: RelativeDisplayOrderQuery,
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<Map<string, DisplayOrder>> {
+    return await this.enqueue(async () => {
+      let orderedEntityList = await this.readAndHealUnlocked(
+        entityType,
+        contextType,
+        contextId
+      );
+      let target = orderedEntityList.find((e) => e.entityId === query.entityId);
+      if (!target) {
+        this.logger.logErrorMessage(
+          'Entity not found in display order context, appending target',
+          {
+            query,
+          }
+        );
+        await this.appendEntityUnlocked(
+          query.entityId,
+          entityType,
+          contextType,
+          contextId
+        );
+        orderedEntityList = await this.readAndHealUnlocked(
+          entityType,
+          contextType,
+          contextId
+        );
+        target = orderedEntityList.find((e) => e.entityId === query.entityId);
+      }
+      let anchor: DisplayOrder | undefined = query.anchorEntityId
+        ? orderedEntityList.find((e) => e.entityId === query.anchorEntityId)
+        : undefined;
+      if (query.anchorEntityId && !anchor) {
+        this.logger.logErrorMessage(
+          'Anchor not found in display order context, appending anchor',
+          {
+            query,
+          }
+        );
+        await this.appendEntityUnlocked(
+          query.anchorEntityId,
+          entityType,
+          contextType,
+          contextId
+        );
+        orderedEntityList = await this.readAndHealUnlocked(
+          entityType,
+          contextType,
+          contextId
+        );
+        anchor = orderedEntityList.find(
+          (e) => e.entityId === query.anchorEntityId
+        );
+      }
+
+      const newOrder = this.resolveAbsoluteOrder(
+        orderedEntityList,
+        anchor,
+        query.placement,
+        target
+      );
+      await this.setDisplayOrderUnlocked(
+        query.entityId,
+        newOrder,
+        entityType,
+        contextType,
+        contextId
+      );
+      const updated = await this.readAndHealUnlocked(
+        entityType,
+        contextType,
+        contextId
+      );
+      return this.toOrderMap(updated);
+    });
+  }
+
+  public async replaceCollection(
+    batch: DisplayOrderBase[],
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<DisplayOrder[]> {
+    return await this.enqueue(() =>
+      this.replaceCollectionUnlocked(batch, entityType, contextType, contextId)
+    );
+  }
+
+  public async deleteCollection(
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<void> {
+    await this.replaceCollection([], entityType, contextType, contextId);
+  }
+
+  public async removeFromCollection(
+    entityId: string,
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<void> {
+    await this.enqueue(async () => {
+      const orderedEntities = await this.readAndHealUnlocked(
+        entityType,
+        contextType,
+        contextId
+      );
+      const orderedIds = orderedEntities.map((e) => e.entityId);
+      const filteredIds = orderedIds.filter((id) => id !== entityId);
+
+      if (filteredIds.length === orderedIds.length) {
+        return;
+      }
+
+      const batch = filteredIds.map(
+        (val, index) =>
+          ({
+            entityId: val,
+            order: index,
+          }) as DisplayOrderBase
+      );
+
+      await this.replaceCollectionUnlocked(
+        batch,
+        entityType,
+        contextType,
+        contextId
+      );
+    });
+  }
+
+  public async repairCollection<T>(
+    items: T[],
+    idField: keyof T,
+    sortFn: (
+      a: T,
+      orderA: number | undefined,
+      b: T,
+      orderB: number | undefined
+    ) => number,
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<Map<string, DisplayOrder>> {
+    return await this.enqueue(async () => {
+      if (items.length === 0) {
+        this.logger.logErrorMessage(
+          'Refusing to repair collection with empty list of items',
+          {
+            context: { entityType, contextType, contextId },
+          }
+        );
+        const existing = await this.readAndHealUnlocked(
+          entityType,
+          contextType,
+          contextId
+        );
+        return this.toOrderMap(existing);
+      }
+
+      const currentEntities = await this.readAndHealUnlocked(
+        entityType,
+        contextType,
+        contextId
+      );
+      const currentOrderMap = this.toOrderMap(currentEntities);
+      const healedRecords: DisplayOrderBase[] = [];
+
+      [...items]
+        .sort((a, b) =>
+          sortFn(
+            a,
+            currentOrderMap.get(a[idField] as string)?.order,
+            b,
+            currentOrderMap.get(b[idField] as string)?.order
+          )
+        )
+        .forEach((item, index) => {
+          healedRecords.push({
+            entityId: item[idField] as string,
+            order: index,
+          });
+        });
+
+      const newOrder = await this.replaceCollectionUnlocked(
+        healedRecords,
+        entityType,
+        contextType,
+        contextId
+      );
+
+      return new Map(newOrder.map((r) => [r.entityId, r]));
+    });
+  }
+
+  private async getMatching(
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<DisplayOrder[]> {
+    return await this.enqueue(() =>
+      this.readAndHealUnlocked(entityType, contextType, contextId)
+    );
+  }
+
+  private async appendEntityUnlocked(
+    entityId: string,
+    entityType: OrderableEntityType,
+    contextType: string,
+    contextId?: string
+  ): Promise<void> {
+    const orderedEntityList = await this.readAndHealUnlocked(
       entityType,
       contextType,
       contextId
@@ -102,17 +344,17 @@ export class DisplayOrderManager {
       contextId,
       order: orderedEntityList.length,
     };
-    await this.displayOrderProvider.create(newOrderEntity);
+    await this.displayOrderProvider.create(newOrderEntity as DisplayOrder);
   }
 
-  public async setDisplayOrder(
+  private async setDisplayOrderUnlocked(
     entityId: string,
     newOrder: number,
     entityType: OrderableEntityType,
     contextType: string,
     contextId?: string
   ): Promise<void> {
-    const orderedEntityList = await this.getMatching(
+    const orderedEntityList = await this.readAndHealUnlocked(
       entityType,
       contextType,
       contextId
@@ -172,221 +414,45 @@ export class DisplayOrderManager {
     await this.displayOrderProvider.replaceMultiple(changedEntities);
   }
 
-  public async setRelativeDisplayOrder(
-    query: RelativeDisplayOrderQuery,
-    entityType: OrderableEntityType,
-    contextType: string,
-    contextId?: string
-  ): Promise<Map<string, DisplayOrder>> {
-    let orderedEntityList = await this.getMatching(
-      entityType,
-      contextType,
-      contextId
-    );
-    let target = orderedEntityList.find((e) => e.entityId === query.entityId);
-    if (!target) {
-      this.logger.logErrorMessage(
-        'Entity not found in display order context, appending target',
-        {
-          query,
-        }
-      );
-      await this.appendEntity(
-        query.entityId,
-        entityType,
-        contextType,
-        contextId
-      );
-      orderedEntityList = await this.getMatching(
-        entityType,
-        contextType,
-        contextId
-      );
-      target = orderedEntityList.find((e) => e.entityId === query.entityId);
-    }
-    let anchor: DisplayOrder | undefined = query.anchorEntityId
-      ? orderedEntityList.find((e) => e.entityId === query.anchorEntityId)
-      : undefined;
-    if (query.anchorEntityId && !anchor) {
-      this.logger.logErrorMessage(
-        'Anchor not found in display order context, appending anchor',
-        {
-          query,
-        }
-      );
-      await this.appendEntity(
-        query.anchorEntityId,
-        entityType,
-        contextType,
-        contextId
-      );
-      orderedEntityList = await this.getMatching(
-        entityType,
-        contextType,
-        contextId
-      );
-      anchor = orderedEntityList.find(
-        (e) => e.entityId === query.anchorEntityId
-      );
-    }
-
-    const newOrder = this.resolveAbsoluteOrder(
-      orderedEntityList,
-      anchor,
-      query.placement,
-      target
-    );
-    await this.setDisplayOrder(
-      query.entityId,
-      newOrder,
-      entityType,
-      contextType,
-      contextId
-    );
-    return await this.getOrderMap(entityType, contextType, contextId);
-  }
-
-  public async replaceCollection(
+  private async replaceCollectionUnlocked(
     batch: DisplayOrderBase[],
     entityType: OrderableEntityType,
     contextType: string,
     contextId?: string
-  ) {
-    const run = async () => {
-      this.logger.log('Replacing collection of orders', {
-        entityType,
-        contextType,
-        contextId,
-        data: batch,
-      });
-      await this.displayOrderProvider.deleteMultiple((item) =>
-        this.matchingFunction(item, entityType, contextType, contextId)
-      );
-      this.logger.log('Old data deleted for replace', {
-        entityType,
-        contextType,
-        contextId,
-      });
-      return await this.displayOrderProvider.createMultiple(
-        batch.map((base) => ({
-          ...base,
-          entityType,
-          contextType,
-          contextId,
-          id: uuid(),
-        }))
-      );
-    };
-    const next = this.replaceQueue.then(run, run);
-    this.replaceQueue = next;
-    return await next;
-  }
-
-  public async deleteCollection(
-    entityType: OrderableEntityType,
-    contextType: string,
-    contextId?: string
-  ): Promise<void> {
+  ): Promise<DisplayOrder[]> {
+    this.logger.log('Replacing collection of orders', {
+      entityType,
+      contextType,
+      contextId,
+      data: batch,
+    });
     await this.displayOrderProvider.deleteMultiple((item) =>
       this.matchingFunction(item, entityType, contextType, contextId)
     );
-  }
-
-  public async removeFromCollection(
-    entityId: string,
-    entityType: OrderableEntityType,
-    contextType: string,
-    contextId?: string
-  ): Promise<void> {
-    const orderedIds = await this.getOrderedEntityIds(
+    this.logger.log('Old data deleted for replace', {
       entityType,
       contextType,
-      contextId
-    );
-    const filteredIds = orderedIds.filter((id) => id !== entityId);
-
-    if (filteredIds.length === orderedIds.length) {
-      return;
+      contextId,
+    });
+    if (batch.length === 0) {
+      return [];
     }
-
-    if (!filteredIds.length) {
-      await this.deleteCollection(entityType, contextType, contextId);
-      return;
-    }
-
-    const batch = filteredIds.map(
-      (val, index) =>
-        ({
-          entityId: val,
-          order: index,
-        }) as DisplayOrderBase
+    return await this.displayOrderProvider.createMultiple(
+      batch.map((base) => ({
+        ...base,
+        entityType,
+        contextType,
+        contextId,
+        id: uuid(),
+      }))
     );
-
-    await this.replaceCollection(batch, entityType, contextType, contextId);
   }
 
-  public async repairCollection<T>(
-    items: T[],
-    idField: keyof T,
-    sortFn: (
-      a: T,
-      orderA: number | undefined,
-      b: T,
-      orderB: number | undefined
-    ) => number,
-    entityType: OrderableEntityType,
-    contextType: string,
-    contextId?: string
-  ): Promise<Map<string, DisplayOrder>> {
-    if (items.length === 0) {
-      this.logger.logErrorMessage(
-        'Refusing to repair collection with empty list of items',
-        {
-          context: { entityType, contextType, contextId },
-        }
-      );
-      return this.getOrderMap(entityType, contextType, contextId);
-    }
-    const healedRecords: DisplayOrderBase[] = [];
-
-    const currentOrderMap = await this.getOrderMap(
-      entityType,
-      contextType,
-      contextId
-    );
-
-    items
-      .sort((a, b) =>
-        sortFn(
-          a,
-          currentOrderMap.get(a[idField] as string)?.order,
-          b,
-          currentOrderMap.get(b[idField] as string)?.order
-        )
-      )
-      .forEach((item, index) => {
-        healedRecords.push({
-          entityId: item[idField] as string,
-          order: index,
-        });
-      });
-
-    const newOrder = await this.replaceCollection(
-      healedRecords,
-      entityType,
-      contextType,
-      contextId
-    );
-
-    return new Map(newOrder.map((r) => [r.entityId, r]));
-  }
-
-  private async getMatching(
+  private async readAndHealUnlocked(
     entityType: OrderableEntityType,
     contextType: string,
     contextId?: string
   ): Promise<DisplayOrder[]> {
-    await this.replaceQueue;
     const matching = await this.displayOrderProvider.getMatching((orderItem) =>
       this.matchingFunction(orderItem, entityType, contextType, contextId)
     );
@@ -409,7 +475,7 @@ export class DisplayOrderManager {
     }
 
     if (needsRepair) {
-      return await this.replaceCollection(
+      return await this.replaceCollectionUnlocked(
         unique.map((item, index) => ({
           entityId: item.entityId,
           order: index,
@@ -423,8 +489,15 @@ export class DisplayOrderManager {
     return unique;
   }
 
+  private toOrderMap(orderEntities: DisplayOrder[]): Map<string, DisplayOrder> {
+    return orderEntities.reduce((map, entity) => {
+      map.set(entity.entityId, entity);
+      return map;
+    }, new Map<string, DisplayOrder>());
+  }
+
   /**
-   * Returns true if `orderItem` matches `entityType, `contextType` and `contextId`.
+   * Returns true if `orderItem` matches `entityType`, `contextType` and `contextId`.
    */
   private matchingFunction(
     orderItem: DisplayOrder,
@@ -438,7 +511,7 @@ export class DisplayOrderManager {
     if (orderItem.contextType !== contextType) {
       return false;
     }
-    return !(contextId && orderItem.contextId !== contextId);
+    return (orderItem.contextId ?? undefined) === (contextId ?? undefined);
   }
 
   private resolveAbsoluteOrder(
