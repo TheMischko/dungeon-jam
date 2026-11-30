@@ -11,7 +11,9 @@ import { mockPlaylist } from '../testing/mocks/mock-playlist.data';
 import { SortDirection } from '@shared/models/common.model';
 import { DatabaseProvider } from '../database/database-provider';
 import { DatabaseProviderCreator } from '../database/database-provider-creator';
-import { Playlist } from '@shared/models/playlist.model';
+import { Playlist, PlaylistOrderContext } from '@shared/models/playlist.model';
+import { OrderableEntityType } from '@shared/models/display-order.model';
+import { PlaylistHelper } from '../utils/playlist-helper';
 
 vi.mock('electron', () => mockElectron);
 vi.mock('./../database/database', () => mockDatabase);
@@ -412,6 +414,158 @@ describe('PlaylistManager', () => {
         expect.not.objectContaining({ ownershipId: 'parent-1' }),
       );
       expect(mockPlaylistProvider.deleteOne).toHaveBeenCalledWith('id', 'parent-1');
+    });
+
+    it('cleans up Landing and Parent DisplayOrder records on delete', async () => {
+      const displayOrderManager = (playlistManager as any).displayOrderManager;
+      const removeSpy = vi
+        .spyOn(displayOrderManager, 'removeFromCollection')
+        .mockResolvedValue(undefined);
+      const deleteCollectionSpy = vi
+        .spyOn(displayOrderManager, 'deleteCollection')
+        .mockResolvedValue(undefined);
+
+      const parentPlaylist = mockPlaylist({
+        id: 'parent-1',
+        childrenIds: ['mid-1'],
+      });
+      const midPlaylist = mockPlaylist({
+        id: 'mid-1',
+        ownershipId: 'parent-1',
+        childrenIds: ['leaf-1'],
+      });
+      const leafPlaylist = mockPlaylist({
+        id: 'leaf-1',
+        ownershipId: 'mid-1',
+      });
+
+      mockPlaylistProvider.getBy.mockResolvedValue(midPlaylist);
+      mockPlaylistProvider.getAll.mockResolvedValue([
+        parentPlaylist,
+        midPlaylist,
+        leafPlaylist,
+      ]);
+
+      await playlistManager.delete('mid-1');
+
+      expect(removeSpy).toHaveBeenCalledWith(
+        'mid-1',
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Landing
+      );
+      expect(removeSpy).toHaveBeenCalledWith(
+        'mid-1',
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        'parent-1'
+      );
+      expect(deleteCollectionSpy).toHaveBeenCalledWith(
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        'mid-1'
+      );
+    });
+  });
+
+  describe('cycles and reparenting DisplayOrder', () => {
+    it('rejects self-parent and descendant-as-parent cycles in update', async () => {
+      const playlistA = mockPlaylist({
+        id: 'playlist-a',
+        childrenIds: ['playlist-b'],
+      });
+      const playlistB = mockPlaylist({
+        id: 'playlist-b',
+        ownershipId: 'playlist-a',
+        childrenIds: ['playlist-c'],
+      });
+      const playlistC = mockPlaylist({
+        id: 'playlist-c',
+        ownershipId: 'playlist-b',
+      });
+
+      mockPlaylistProvider.getBy.mockImplementation(
+        async (_col: string, id: string) =>
+          [playlistA, playlistB, playlistC].find((p) => p.id === id) ?? null
+      );
+      mockPlaylistProvider.getAll.mockResolvedValue([
+        playlistA,
+        playlistB,
+        playlistC,
+      ]);
+
+      await expect(
+        playlistManager.update({
+          id: 'playlist-a',
+          parentPlaylistId: 'playlist-a',
+        })
+      ).rejects.toThrow('Playlist cannot be its own parent.');
+
+      await expect(
+        playlistManager.update({
+          id: 'playlist-a',
+          parentPlaylistId: 'playlist-c',
+        })
+      ).rejects.toThrow('Cannot set a descendant playlist as parent.');
+    });
+
+    it('updates old and new Parent DisplayOrder contexts when reparenting', async () => {
+      const displayOrderManager = (playlistManager as any).displayOrderManager;
+      const removeSpy = vi
+        .spyOn(displayOrderManager, 'removeFromCollection')
+        .mockResolvedValue(undefined);
+      const appendSpy = vi
+        .spyOn(displayOrderManager, 'appendEntity')
+        .mockResolvedValue(undefined);
+      vi.spyOn(displayOrderManager, 'getOrderedEntityIds').mockResolvedValue([]);
+
+      const oldParent = mockPlaylist({
+        id: 'parent-old',
+        childrenIds: ['child-1'],
+      });
+      const newParent = mockPlaylist({
+        id: 'parent-new',
+        childrenIds: [],
+      });
+      const child = mockPlaylist({
+        id: 'child-1',
+        ownershipId: 'parent-old',
+      });
+
+      mockPlaylistProvider.getBy.mockImplementation(
+        async (_col: string, id: string) =>
+          [oldParent, newParent, child].find((p) => p.id === id) ?? null
+      );
+      mockPlaylistProvider.getAll.mockResolvedValue([
+        oldParent,
+        newParent,
+        child,
+      ]);
+
+      await playlistManager.update({
+        id: 'child-1',
+        parentPlaylistId: 'parent-new',
+      });
+
+      expect(removeSpy).toHaveBeenCalledWith(
+        'child-1',
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        'parent-old'
+      );
+      expect(appendSpy).toHaveBeenCalledWith(
+        'child-1',
+        OrderableEntityType.Playlist,
+        PlaylistOrderContext.Parent,
+        'parent-new'
+      );
+    });
+
+    it('PlaylistHelper.addOwnershipToPlaylists terminates on cyclic data', async () => {
+      const a = mockPlaylist({ id: 'a', childrenIds: ['b'] });
+      const b = mockPlaylist({ id: 'b', childrenIds: ['a'] });
+
+      const result = await PlaylistHelper.getPlaylistsWithOwnership([a, b]);
+      expect(result).toHaveLength(2);
     });
   });
 

@@ -44,7 +44,6 @@ npm run test:e2e -- --tags "@sound-effects"
 npm run test:e2e -- --tags "@updates"
 
 # Sidebar navigation
-npm run test:e2e -- --tags "@sidebar"
 ```
 
 ---
@@ -61,6 +60,7 @@ npm run test:e2e -- --tags "@sidebar"
 | [`tests/features/main/library-search-playback.feature`](./features/main/library-search-playback.feature) | `@library`<br>`@playback`<br>`@audio`<br>`@search` | 1. **User can filter tracks in library using search**<br>2. **User can play tracks directly from library table** | Tests library search bar filtering, zero-results state, search reset, and direct track playback with audibility check. |
 | [`tests/features/main/create-playlist.feature`](./features/main/create-playlist.feature) | `@playlists` | 1. **User creates a new playlist through the modal** | Playlist creation modal, form inputs, validation, and appearance on the landing page grid. |
 | [`tests/features/main/playlist-tracks.feature`](./features/main/playlist-tracks.feature) | `@playlists`<br>`@library` | 1. **User adds library tracks to a playlist via the add tracks modal** | Multi-track selection modal, assigning tracks to a playlist, and table display. |
+| [`tests/features/main/child-playlists.feature`](./features/main/child-playlists.feature) | `@playlists`<br>`@child-playlists`<br>`@playback`<br>`@audio` | 1. **User creates child playlists, reorders them persistently, moves a track, and plays a child card** | Child playlist creation, horizontal drag-and-drop reordering persistence (>600 ms after reload), moving parent tracks to a child playlist, and playing a child playlist card with audible sound verification. |
 | [`tests/features/main/library-upload.feature`](./features/main/library-upload.feature) | `@library` | 1. **User uploads audio files via drag & drop** | Drag & drop file ingestion using CDP sessions, multi-step metadata upload wizard, and library listing. |
 | [`tests/features/main/auto-update.feature`](./features/main/auto-update.feature) | `@updates`<br>`@settings` | 1. **User skips an update and the modal does not reappear on reload or restart**<br>2. **User installs an update and modal does not appear after restarting into the new version**<br>3. **A newer version becomes available after user skipped a previous version**<br>4. **Application is up to date and does not display update modal**<br>5. **Modal does not unexpectedly reopen while navigating through application**<br>6. **User manually checks for updates in settings when application is up to date**<br>7. **User manually checks for updates in settings when a new update is available** | Verifies update notification modal lifecycle, skip persistence, upgrade workflow, manual check from settings, and toast notifications. |
 | [`tests/features/sidebar/sidebar-navigation.feature`](./features/sidebar/sidebar-navigation.feature) | `@sidebar` | 1. **User navigates through the sidebar menu** | Navigation between views (`Playlists`, `Library`, `Tags`, `Sound Effects`). |

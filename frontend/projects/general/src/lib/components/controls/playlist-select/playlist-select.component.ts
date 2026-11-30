@@ -46,11 +46,37 @@ export class PlaylistSelectComponent implements OnInit, ControlValueAccessor {
   readonly loading = this.playlistStore.loading;
 
   readonly playlistOptions = computed<Playlist[]>(() => {
+    const playlists = this.playlists();
     const omitPlaylist = this.omitPlaylist();
-    if (omitPlaylist) {
-      return this.playlists().filter((p) => p.id !== omitPlaylist.id);
+    if (!omitPlaylist) {
+      return playlists;
     }
-    return this.playlists();
+    const playlistMap = new Map(playlists.map((p) => [p.id, p]));
+    const visited = new Set<string>();
+    const stack = [omitPlaylist.id];
+
+    while (stack.length > 0) {
+      const currentId = stack.pop()!;
+      if (visited.has(currentId)) {
+        continue;
+      }
+      visited.add(currentId);
+      const current =
+        playlistMap.get(currentId) ??
+        (currentId === omitPlaylist.id ? omitPlaylist : undefined);
+      for (const childId of current?.childrenIds ?? []) {
+        if (!visited.has(childId)) {
+          stack.push(childId);
+        }
+      }
+      for (const candidate of playlists) {
+        if (candidate.ownershipId === currentId && !visited.has(candidate.id)) {
+          stack.push(candidate.id);
+        }
+      }
+    }
+
+    return playlists.filter((p) => !visited.has(p.id));
   });
 
   ngOnInit() {

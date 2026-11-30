@@ -3,14 +3,17 @@ import { expect } from 'playwright/test';
 import { TestContext } from '../../context/context';
 import { BaseSteps } from '../base.steps';
 import { PlaylistTracksPage } from '../../pages/main/playlist-tracks.page';
+import { EditPlaylistPage } from '../../pages/main/edit-playlist.page';
 
 @binding([TestContext])
 export class PlaylistTracksSteps extends BaseSteps {
   private page: PlaylistTracksPage;
+  private editModalPage: EditPlaylistPage;
 
   constructor(protected context: TestContext) {
     super(context);
     this.page = new PlaylistTracksPage(context);
+    this.editModalPage = new EditPlaylistPage(context);
   }
 
   @when('the user opens the playlist detail for {string}')
@@ -37,5 +40,57 @@ export class PlaylistTracksSteps extends BaseSteps {
   async detailPageShowsTrack(title: string): Promise<void> {
     const row = this.page.getDetailTrackRow(title);
     await expect(row).toBeVisible();
+  }
+
+  @then('the playlist detail page should not display the track {string}')
+  async detailPageHidesTrack(title: string): Promise<void> {
+    const row = this.page.getDetailTrackRow(title);
+    await expect(row).toBeHidden();
+  }
+
+  @when('the user creates a child playlist named {string}')
+  async createChildPlaylist(childName: string): Promise<void> {
+    await this.page.clickCreateChildPlaylist();
+    await this.editModalPage.fillName(childName);
+    await this.editModalPage.clickSave();
+    await expect(this.page.getChildPlaylistCard(childName)).toBeVisible({
+      timeout: 10000,
+    });
+  }
+
+  @when('the user drags child playlist {string} to {string}')
+  async dragChildPlaylist(
+    sourceTitle: string,
+    targetTitle: string
+  ): Promise<void> {
+    await this.page.dragChildPlaylistTo(sourceTitle, targetTitle);
+  }
+
+  @when('the user waits {int} milliseconds')
+  async waitMilliseconds(waitMs: number): Promise<void> {
+    await this.page.page.waitForTimeout(waitMs);
+  }
+
+  @then('the child playlists should appear in order {string}')
+  async assertChildPlaylistOrder(commaSeparatedNames: string): Promise<void> {
+    const expected = commaSeparatedNames.split(',').map((n) => n.trim());
+    await expect
+      .poll(async () => await this.page.getChildPlaylistTitles(), {
+        timeout: 10000,
+      })
+      .toEqual(expected);
+  }
+
+  @when('the user moves track {string} to child playlist {string}')
+  async moveTrackToChild(
+    trackTitle: string,
+    childPlaylistName: string
+  ): Promise<void> {
+    await this.page.moveTrackToChildPlaylist(trackTitle, childPlaylistName);
+  }
+
+  @when('the user hovers over child playlist card {string} and clicks play')
+  async playChildPlaylistCard(childPlaylistName: string): Promise<void> {
+    await this.page.clickChildPlaylistCardPlayButton(childPlaylistName);
   }
 }

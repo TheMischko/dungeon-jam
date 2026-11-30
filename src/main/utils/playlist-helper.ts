@@ -34,19 +34,28 @@ export class PlaylistHelper {
   static addOwnershipToPlaylists(
     playlists: Playlist[],
     playlistMap: Map<string, Playlist>,
-    parentId?: string
+    parentId?: string,
+    visited: Set<string> = new Set()
   ): Playlist[] {
     return playlists.reduce((processed, playlist, _, __) => {
+      if (visited.has(playlist.id)) {
+        return processed;
+      }
+      const nextVisited = new Set(visited);
+      nextVisited.add(playlist.id);
+
       const updatedPlaylist: Playlist = {
         ...playlist,
         ownershipId: parentId ?? undefined,
       };
       const childrenPlaylists = this.addOwnershipToPlaylists(
         updatedPlaylist.childrenIds
-          ?.map((ch) => playlistMap.get(ch))
+          ?.filter((ch) => !nextVisited.has(ch))
+          .map((ch) => playlistMap.get(ch))
           .filter((pl): pl is Playlist => !!pl) ?? [],
         playlistMap,
-        updatedPlaylist.id
+        updatedPlaylist.id,
+        nextVisited
       );
       const processedWithoutChildren = processed.filter((p) => {
         return (
