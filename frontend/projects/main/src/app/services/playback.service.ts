@@ -182,8 +182,9 @@ export class PlaybackService {
       return;
     }
     this.metadata.next(metadata ?? {});
-    if (this.trackTransitionService.activeTrack.getValue()) {
-      this.queueManager.replaceUpcomingQueue(tracks);
+    const activeHowlTrack = this.trackTransitionService.activeTrack.getValue();
+    if (activeHowlTrack) {
+      this.queueManager.replaceUpcomingQueue(tracks, activeHowlTrack.track.id);
     } else {
       await this.playTracks(tracks, metadata);
     }

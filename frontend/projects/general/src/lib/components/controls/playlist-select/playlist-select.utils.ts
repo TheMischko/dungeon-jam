@@ -62,3 +62,36 @@ const sortAndGroup = (
 };
 
 const sortByName = (a: Playlist, b: Playlist) => a.name.localeCompare(b.name);
+
+export const getSelfAndDescendantPlaylistIds = (
+  rootId: string,
+  playlists: Playlist[],
+  fallbackRoot?: Playlist
+): Set<string> => {
+  const playlistMap = new Map(playlists.map((p) => [p.id, p]));
+  const omittedIds = new Set<string>();
+  const stack = [rootId];
+
+  while (stack.length > 0) {
+    const currentId = stack.pop()!;
+    if (omittedIds.has(currentId)) {
+      continue;
+    }
+    omittedIds.add(currentId);
+    const current =
+      playlistMap.get(currentId) ??
+      (currentId === rootId ? fallbackRoot : undefined);
+    for (const childId of current?.childrenIds ?? []) {
+      if (!omittedIds.has(childId)) {
+        stack.push(childId);
+      }
+    }
+    for (const candidate of playlists) {
+      if (candidate.ownershipId === currentId && !omittedIds.has(candidate.id)) {
+        stack.push(candidate.id);
+      }
+    }
+  }
+
+  return omittedIds;
+};

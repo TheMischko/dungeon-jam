@@ -26,6 +26,8 @@ export class HowlTrack {
   private fadeSubscription?: Subscription;
 
   private howl: Howl | undefined;
+  private soundId: number | undefined;
+  private pendingSeek: number | undefined;
   private readonly trackFileURI: string;
   private timerId: number | undefined;
 
@@ -66,6 +68,10 @@ export class HowlTrack {
     return this.trackStateSubject.asObservable();
   }
 
+  get currentState(): PlayingTrackState {
+    return this.trackStateSubject.getValue();
+  }
+
   setVolume(volume: number): void {
     this.trackVolumeSubject.next(volume);
   }
@@ -89,11 +95,18 @@ export class HowlTrack {
   ): Observable<void> {
     this.fadeSubscription?.unsubscribe();
 
-    if (durationMs <= 0) {
+    if (
+      durationMs <= 0 ||
+      this.trackStateSubject.getValue() === PlayingTrackState.PAUSED
+    ) {
+      this.pausedTime = undefined;
+      this.pausedTimeAccumulated = 0;
       this.setFadeFactor(endFactor);
       return of(void 0);
     }
 
+    this.pausedTime = undefined;
+    this.pausedTimeAccumulated = 0;
     const completionSubject = new Subject<void>();
     this.isFading = true;
 
@@ -132,26 +145,48 @@ export class HowlTrack {
     if (this.howl) {
       return;
     }
-    this.howl = this.createHowl(this.trackFileURI, false);
+    this.howl = this.createHowl(this.trackFileURI);
   }
 
   seek(position: number): void {
-    if (!this.howl) {
+    if (!this.howl || this.howl.state() !== 'loaded') {
+      this.pendingSeek = position;
       return;
     }
-    this.howl.seek(position);
+    if (this.soundId !== undefined) {
+      this.howl.seek(position, this.soundId);
+    } else {
+      this.pendingSeek = position;
+    }
   }
 
   async play(): Promise<void> {
     if (!this.howl) {
       this.howl = this.createHowl(this.trackFileURI);
     }
+    const howl = this.howl;
 
-    if (this.howl.state() === 'loaded') {
-      this.howl.play();
-    } else {
-      this.howl.once('load', () => this.howl?.play());
-      this.howl.load();
+    if (howl.state() !== 'loaded') {
+      await new Promise<void>((resolve) => {
+        howl.once('load', () => resolve());
+        howl.once('loaderror', () => resolve());
+        if (howl.state() === 'unloaded') {
+          howl.load();
+        }
+      });
+    }
+
+    if (this.howl !== howl) {
+      return;
+    }
+
+    if (this.soundId !== undefined) {
+      howl.stop(this.soundId);
+    }
+    this.soundId = howl.play();
+    if (this.pendingSeek !== undefined) {
+      howl.seek(this.pendingSeek, this.soundId);
+      this.pendingSeek = undefined;
     }
   }
 
@@ -160,7 +195,11 @@ export class HowlTrack {
     if (!this.howl) {
       return;
     }
-    this.howl.pause();
+    if (this.soundId !== undefined) {
+      this.howl.pause(this.soundId);
+    } else {
+      this.howl.pause();
+    }
     this.trackStateSubject.next(PlayingTrackState.PAUSED);
     this.pausedTime = Date.now();
   }
@@ -170,7 +209,11 @@ export class HowlTrack {
       return;
     }
     this.setupWatchdog();
-    this.howl.play();
+    if (this.soundId !== undefined) {
+      this.howl.play(this.soundId);
+    } else {
+      this.soundId = this.howl.play();
+    }
     this.trackStateSubject.next(PlayingTrackState.PLAYING);
     if (this.isFading && this.pausedTime) {
       const currentDelta = Date.now() - this.pausedTime;
@@ -183,6 +226,8 @@ export class HowlTrack {
     this.stopWatchdog();
     this.fadeSubscription?.unsubscribe();
     this.trackStateSubject.next(PlayingTrackState.NONE);
+    this.soundId = undefined;
+    this.pendingSeek = undefined;
     if (this.howl) {
       this.howl.stop();
       this.howl.unload();
@@ -201,7 +246,7 @@ export class HowlTrack {
   }
 
   private HTML5_THRESHOLD = 360;
-  private createHowl(src: string, playOnceLoaded: boolean = true): Howl {
+  private createHowl(src: string): Howl {
     const html5 = this.track.duration >= this.HTML5_THRESHOLD;
     const howl = new Howl({
       src: [src],
@@ -211,17 +256,16 @@ export class HowlTrack {
       preload: true,
     });
 
-    howl.once('load', () => {
-      if (!this.howl) return;
-      if (playOnceLoaded) {
-        howl.play();
-      }
-    });
     howl.on('play', () => {
       if (this.howl) {
         this.trackStateSubject.next(PlayingTrackState.PLAYING);
-        const position = this.howl.seek();
-        this.positionSubject.next(position);
+        const position =
+          this.soundId !== undefined
+            ? this.howl.seek(this.soundId)
+            : this.howl.seek();
+        if (typeof position === 'number') {
+          this.positionSubject.next(position);
+        }
         this.setupWatchdog();
       }
     });

@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  OnDestroy,
   OnInit,
   signal,
 } from '@angular/core';
@@ -29,7 +30,7 @@ import { PlayingTrackState } from '../../../../models/playback.model';
   styleUrl: './select-library-tracks-modal.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SelectLibraryTracksModalComponent implements OnInit {
+export class SelectLibraryTracksModalComponent implements OnInit, OnDestroy {
   readonly trackStore = inject(TrackLibraryStore);
   readonly trackService = inject(TrackService);
   readonly dialogRef =
@@ -44,6 +45,7 @@ export class SelectLibraryTracksModalComponent implements OnInit {
     });
   });
   readonly tracksLoading = this.trackStore.loading;
+  readonly excludedPlaylistId = this.data?.excludedPlaylistId;
   readonly selection = signal<Track[]>([]);
   readonly selectAllState = signal<'checked' | 'unchecked' | 'indeterminate'>(
     'unchecked'
@@ -54,7 +56,10 @@ export class SelectLibraryTracksModalComponent implements OnInit {
 
   ngOnInit() {
     this.trackStore.load(this.tracksQuery);
-    this.audioPlayerService.setVolume(0.8);
+  }
+
+  ngOnDestroy() {
+    this.pauseTrack();
   }
 
   selectionChanged = (selectedTracks: Track[]) => {
@@ -82,9 +87,7 @@ export class SelectLibraryTracksModalComponent implements OnInit {
   protected async playTrack(track: Track) {
     this.trackPlayingSubscription?.unsubscribe();
     this.trackIdPlaying.set(null);
-    await this.audioPlayerService.play(track);
     const previewPos = track.duration <= 40 ? 10 : track.duration * 0.72;
-    this.audioPlayerService.seek(previewPos);
     this.trackPlayingSubscription = this.audioPlayerService.state$
       .pipe(takeUntilDestroyed(this.destroyRef), debounceTime(100))
       .subscribe((state) => {
@@ -94,6 +97,7 @@ export class SelectLibraryTracksModalComponent implements OnInit {
           this.trackIdPlaying.set(null);
         }
       });
+    await this.audioPlayerService.play(track, previewPos);
   }
 
   protected pauseTrack() {
@@ -108,4 +112,5 @@ export interface SelectLibraryTracksModalConfig {
 }
 interface SelectLibraryTracksModalData {
   excludedTrackIds: string[];
+  excludedPlaylistId?: string;
 }

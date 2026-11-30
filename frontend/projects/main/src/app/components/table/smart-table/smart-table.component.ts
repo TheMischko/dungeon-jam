@@ -71,6 +71,7 @@ export class SmartTableComponent<T> implements AfterViewInit {
     undefined
   );
   readonly initialQuery = input<QueryOptions>({});
+  readonly excludedPlaylistId = input<string | undefined>(undefined);
 
   readonly selected = output<T[]>();
   readonly menuClosed = output<{ row: T; reason: string }>();

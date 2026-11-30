@@ -39,6 +39,19 @@ export class PlayingState implements TrackTransitionState {
     howlTrack: HowlTrack
   ): Promise<void> {
     context.nextTrack.getValue()?.dispose();
+    const active = context.activeTrack.getValue();
+    if (
+      active &&
+      (active.currentState === PlayingTrackState.PAUSED ||
+        active.currentState === PlayingTrackState.ENDED)
+    ) {
+      active.dispose();
+      howlTrack.load();
+      context.nextTrack.next(undefined);
+      context.activeTrack.next(howlTrack);
+      await context.transitionTo(FadeInState);
+      return;
+    }
     howlTrack.load();
     context.nextTrack.next(howlTrack);
     await context.transitionTo(CrossfadingToNextState);

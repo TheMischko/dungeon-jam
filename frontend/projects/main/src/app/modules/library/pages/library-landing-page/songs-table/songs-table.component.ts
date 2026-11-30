@@ -90,6 +90,7 @@ export class SongsTableComponent {
   readonly paginationPages = input<number[] | undefined>(undefined);
   readonly initialPageSize = input<number>(DEFAULT_PAGE_SIZE);
   readonly initialQuery = input<QueryOptions>({});
+  readonly excludedPlaylistId = input<string | undefined>(undefined);
   readonly noDataText = input<string>(
     'Oops, there are no tracks yet. You need to upload some!'
   );

@@ -25,6 +25,7 @@ import {
 } from '@angular/material/autocomplete';
 import { startWith } from 'rxjs';
 import {
+  getSelfAndDescendantPlaylistIds,
   PlaylistSelectOption,
   sortAndGroupPlaylists,
 } from './playlist-select.utils';
@@ -86,33 +87,11 @@ export class PlaylistSelectComponent implements OnInit, ControlValueAccessor {
       return matchedOptions;
     }
 
-    const playlistMap = new Map(playlists.map((p) => [p.id, p]));
-    const omittedIds = new Set<string>();
-    const stack = [omitPlaylist.id];
-
-    while (stack.length > 0) {
-      const currentId = stack.pop()!;
-      if (omittedIds.has(currentId)) {
-        continue;
-      }
-      omittedIds.add(currentId);
-      const current =
-        playlistMap.get(currentId) ??
-        (currentId === omitPlaylist.id ? omitPlaylist : undefined);
-      for (const childId of current?.childrenIds ?? []) {
-        if (!omittedIds.has(childId)) {
-          stack.push(childId);
-        }
-      }
-      for (const candidate of playlists) {
-        if (
-          candidate.ownershipId === currentId &&
-          !omittedIds.has(candidate.id)
-        ) {
-          stack.push(candidate.id);
-        }
-      }
-    }
+    const omittedIds = getSelfAndDescendantPlaylistIds(
+      omitPlaylist.id,
+      playlists,
+      omitPlaylist
+    );
 
     return matchedOptions.filter((o) => !omittedIds.has(o.playlist.id));
   });

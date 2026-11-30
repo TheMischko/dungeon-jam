@@ -362,9 +362,17 @@ export class SceneConsoleSmartComponent implements OnInit {
   }
 
   protected playScene() {
+    const scene = this.scene();
+    if (scene.playlistId && !this.tracks().length) {
+      this.scenePlayerService
+        .playScene(scene.id, this.sessionId())
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe();
+      return;
+    }
     this.scenePlayerService
       .playSceneWithData(
-        this.scene(),
+        scene,
         this.tracks(),
         this.ambience(),
         this.sessionId()
@@ -437,8 +445,12 @@ export class SceneConsoleSmartComponent implements OnInit {
   }
 
   protected async playSceneTrack(track: Track) {
-    const restOfSceneTracks = this.tracks().filter((t) => t.id !== track.id);
-    this.playbackService.pause();
+    const tracks = this.tracks();
+    const trackIndex = tracks.findIndex((t) => t.id === track.id);
+    const restOfSceneTracks =
+      trackIndex >= 0
+        ? [...tracks.slice(trackIndex + 1), ...tracks.slice(0, trackIndex)]
+        : tracks.filter((t) => t.id !== track.id);
     const sessionId = this.sessionId();
     await this.playbackService.play(track, restOfSceneTracks, {
       sceneId: this.scene().id,

@@ -148,12 +148,31 @@ export class QueueManager {
     }
   }
 
-  replaceUpcomingQueue(tracks: Track[]) {
+  replaceUpcomingQueue(tracks: Track[], activeTrackId?: string) {
     this.trackList.next(tracks);
-    this.queue.next(this.currentShuffle ? shuffleList(tracks) : [...tracks]);
     this.playNext.next([]);
-    this.currentIndex.next(undefined);
     this.history.next([]);
+
+    const activeTrack = activeTrackId
+      ? tracks.find((t) => t.id === activeTrackId)
+      : undefined;
+    if (activeTrack) {
+      if (this.currentShuffle) {
+        const others = tracks.filter((t) => t.id !== activeTrack.id);
+        this.queue.next([activeTrack, ...shuffleList(others)]);
+        this.currentIndex.next(0);
+      } else {
+        const newQueue = [...tracks];
+        this.queue.next(newQueue);
+        this.currentIndex.next(
+          newQueue.findIndex((t) => t.id === activeTrack.id)
+        );
+      }
+      return;
+    }
+
+    this.queue.next(this.currentShuffle ? shuffleList(tracks) : [...tracks]);
+    this.currentIndex.next(undefined);
   }
 
   injectNextTrack(track: Track) {

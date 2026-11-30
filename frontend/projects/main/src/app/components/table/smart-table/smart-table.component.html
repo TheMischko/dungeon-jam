@@ -12,6 +12,7 @@
         />
         <app-playlist-filter
           [initialIds]="currentPlaylistFilterIds()"
+          [excludedPlaylistId]="excludedPlaylistId()"
           (selectionChange)="emitPlaylistFilters($event)"
         />
       </div>
