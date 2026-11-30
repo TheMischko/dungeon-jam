@@ -1,3 +1,4 @@
+@sidebar
 Feature: Sidebar navigation
 
   Scenario: User navigates to playlists landing
@@ -9,3 +10,5 @@ Feature: Sidebar navigation
     Then the page title should be "Sound Effects"
     When the user clicks on "Tags" in navigation menu
     Then the page title should be "Tags"
+    When the user clicks on "Settings" in navigation menu
+    Then the page title should be "Settings"

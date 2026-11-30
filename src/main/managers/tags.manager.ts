@@ -256,4 +256,6 @@ export class TagsManager {
 const tagUsedInTableColumnMap = {
   playlists: 'tags',
   tracks: 'tags',
+  scenes: 'tags',
+  soundEffects: 'tags',
 };

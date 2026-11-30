@@ -17,6 +17,7 @@ describe('ScenePlayerService', () => {
   let mockPlaybackService: {
     playTracks: ReturnType<typeof vi.fn>;
     clearState: ReturnType<typeof vi.fn>;
+    replaceQueue: ReturnType<typeof vi.fn>;
   };
   let mockSoundEffectsPlayerService: {
     playEffect: ReturnType<typeof vi.fn>;
@@ -79,6 +80,7 @@ describe('ScenePlayerService', () => {
     mockPlaybackService = {
       playTracks: vi.fn().mockResolvedValue(undefined),
       clearState: vi.fn().mockResolvedValue(undefined),
+      replaceQueue: vi.fn().mockResolvedValue(undefined),
     };
     mockSoundEffectsPlayerService = {
       playEffect: vi.fn().mockResolvedValue(undefined),
@@ -187,6 +189,59 @@ describe('ScenePlayerService', () => {
     expect(mockPlaybackService.clearState).toHaveBeenCalled();
     expect(mockSoundEffectsPlayerService.stopEffect).toHaveBeenCalledWith(
       'sfx-1'
+    );
+  });
+
+  it('should fetch playlist tracks and replace queue when continueWithNewPlaylist is called', async () => {
+    await service.continueWithNewPlaylist(scene1, 'session-99');
+
+    expect(mockPlaybackService.replaceQueue).toHaveBeenCalledWith([track1], {
+      sceneId: 'scene-1',
+      sessionId: 'session-99',
+    });
+  });
+
+  it('should replace queue with empty tracks when continueWithNewPlaylist is called without playlistId', async () => {
+    await service.continueWithNewPlaylist(sceneNoTracks);
+
+    expect(mockPlaybackService.replaceQueue).toHaveBeenCalledWith([], {
+      sceneId: 'scene-no-tracks',
+    });
+  });
+
+  it('forwards includeChildrenTracks when playScene is called', async () => {
+    const trackService = TestBed.inject(TrackService);
+    scene1.includeChildrenTracks = true;
+
+    await firstValueFrom(service.playScene('scene-1', 'session-1'));
+
+    expect(trackService.getTracksByPlaylist).toHaveBeenCalledWith({
+      playlistId: 'playlist-1',
+      includeChildren: true,
+    });
+    scene1.includeChildrenTracks = undefined;
+  });
+
+  it('tracks playingSceneId when starting an ambience-only scene via playScene', async () => {
+    const ambienceOnlyScene: Scene = {
+      id: 'scene-ambience-only',
+      name: 'Ambience Only',
+      playlistId: null,
+      ambience: [{ soundEffectId: 'sfx-1', volume: 0.7 }],
+      stingers: [],
+      tags: [],
+    } as unknown as Scene;
+    const scenesStore = TestBed.inject(ScenesStore) as any;
+    vi.spyOn(scenesStore, 'entityMap').mockReturnValue({
+      'scene-ambience-only': ambienceOnlyScene,
+    });
+
+    await firstValueFrom(service.playScene('scene-ambience-only'));
+
+    expect(service.playingSceneId()).toBe('scene-ambience-only');
+    expect(mockSoundEffectsPlayerService.playEffect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'sfx-1', volume: 0.7 }),
+      true
     );
   });
 });

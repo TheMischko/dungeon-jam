@@ -18,6 +18,7 @@ import {
   GridItemSizeConfig,
 } from '../../../../models/grid.model';
 import { GridControlsComponent } from '../../../../components/grid/grid-controls/grid-controls.component';
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 
 @Component({
   selector: 'app-scenes-grid',
@@ -26,6 +27,8 @@ import { GridControlsComponent } from '../../../../components/grid/grid-controls
     LucideDynamicIcon,
     MatCheckbox,
     GridControlsComponent,
+    CdkDropList,
+    CdkDrag,
   ],
   templateUrl: './scenes-grid.component.html',
   styleUrl: './scenes-grid.component.scss',
@@ -45,6 +48,7 @@ export class ScenesGridComponent {
   readonly availableSizes = input<GridItemSizeConfig[]>(AllSizeGridItemConfigs);
   readonly currentSizeIndex = input<number>(0);
   readonly initialSelection = input<Scene[]>();
+  readonly reorderingEnabled = input<boolean>(false);
 
   readonly showDetail = output<Scene>();
   readonly playScene = output<Scene>();
@@ -52,6 +56,7 @@ export class ScenesGridComponent {
   readonly sizeChange = output<number>();
   readonly search = output<string>();
   readonly selected = output<Scene[]>();
+  readonly reorderDrop = output<CdkDragDrop<Scene[]>>();
 
   readonly maxSizeIndex = computed<number>(() => {
     return Math.max((this.availableSizes().length - 1) * 25, 0);
@@ -101,20 +106,6 @@ export class ScenesGridComponent {
     this.selected.emit(this.selectedItems());
   }
 
-  tagsNameMap = computed(() => {
-    const tagsMap = this.tagsMap();
-    return Object.keys(this.tagsMap()).reduce(
-      (map, tagId) => {
-        const tag = tagsMap[tagId];
-        return {
-          ...map,
-          [tag.title]: tag,
-        };
-      },
-      {} as Record<string, Tag>
-    );
-  });
-
   readonly SceneIcon = iconSet.AudioWaveIcon;
   readonly PlayingIcon = volumeIconSet.NormalIcon;
   readonly PlayIcon = iconSet.PlayIcon;
@@ -129,11 +120,10 @@ export class ScenesGridComponent {
   }
 
   getSceneTags(scene: Scene): Tag[] {
-    return scene.tags
-      .map((tag) => {
-        return this.tagsNameMap()?.[tag];
-      })
-      .filter((t) => !!t);
+    const tagsMap = this.tagsMap();
+    return (scene.tags ?? [])
+      .map((tagId) => tagsMap?.[tagId])
+      .filter((t): t is Tag => !!t);
   }
 
   protected onOverlayButtonClick(event: PointerEvent, scene: Scene) {
@@ -157,5 +147,9 @@ export class ScenesGridComponent {
       return;
     }
     this.showDetail.emit(scene);
+  }
+
+  protected emitSceneDropped(event: CdkDragDrop<Scene[]>) {
+    this.reorderDrop.emit(event);
   }
 }

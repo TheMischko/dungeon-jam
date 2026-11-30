@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable, NgZone } from '@angular/core';
 import { BehaviorSubject, map, Observable, Subject } from 'rxjs';
 import { RedirectRequest } from '@shared/models/redirect.model';
 
@@ -6,6 +6,7 @@ import { RedirectRequest } from '@shared/models/redirect.model';
   providedIn: 'root',
 })
 export class RedirectService {
+  private readonly ngZone = inject(NgZone);
   private redirectSubject = new Subject<RedirectRequest | null>();
   private historySubject = new BehaviorSubject<RedirectRequest[]>([]);
 
@@ -21,7 +22,8 @@ export class RedirectService {
 
   constructor() {
     (window as unknown as GeneralApiWindow).GENERAL_API.registerRedirect(
-      (request: RedirectRequest) => this.handleRedirect(request)
+      (request: RedirectRequest) =>
+        this.ngZone.run(() => this.handleRedirect(request))
     );
   }
 

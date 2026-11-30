@@ -70,8 +70,6 @@ export class DiscoverTracksModalComponent implements OnDestroy {
           },
         });
     });
-
-    this.audioPlayerService.setVolume(0.8);
   }
 
   ngOnDestroy() {
@@ -112,12 +110,7 @@ export class DiscoverTracksModalComponent implements OnDestroy {
   protected async playTrack(track: Track) {
     this.trackPlayingSubscription?.unsubscribe();
     this.trackIdPlaying.set(null);
-    await this.audioPlayerService.play({
-      ...track,
-      duration: track.duration,
-    });
-    const previewPos = track.duration <= 45 ? 10 : track.duration * 0.72;
-    this.audioPlayerService.seek(previewPos);
+    const previewPos = track.duration <= 45 ? 10 : track.duration * 0.62;
     this.trackPlayingSubscription = this.audioPlayerService.state$
       .pipe(takeUntilDestroyed(this.destroyRef), debounceTime(100))
       .subscribe((state) => {
@@ -127,6 +120,13 @@ export class DiscoverTracksModalComponent implements OnDestroy {
           this.trackIdPlaying.set(null);
         }
       });
+    await this.audioPlayerService.play(
+      {
+        ...track,
+        duration: track.duration,
+      },
+      previewPos
+    );
   }
 
   protected pauseTrack() {

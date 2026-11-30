@@ -119,6 +119,7 @@ export enum SessionChannel {
   DELETE = 'session/delete',
   GET_SESSION_SCENES = 'session/get-scenes',
   GET_IMAGES = 'session/get-images',
+  CHANGE_ORDER = 'session/change-order',
 }
 
 export enum NotificationChannel {
@@ -134,6 +135,10 @@ export enum UpdateChannel {
   UPDATE_APP = 'update/update-app',
   GET_PREFERENCES = 'update/get-preferences',
   SKIP_VERSION = 'update/skip-version',
+}
+
+export enum EntitySyncChannel {
+  CHANGED = 'entity-sync/change',
 }
 
 export type AppChannel =
@@ -152,4 +157,5 @@ export type AppChannel =
   | SessionChannel
   | NotificationChannel
   | DisplayOrderChannel
-  | UpdateChannel;
+  | UpdateChannel
+  | EntitySyncChannel;

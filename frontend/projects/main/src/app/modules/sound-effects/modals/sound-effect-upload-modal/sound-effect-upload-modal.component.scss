@@ -1,5 +1,30 @@
 @use 'mixins' as mix;
+@use 'colors' as col;
 
 :host {
   @include mix.base-dialog();
+}
+
+.footer {
+  .steps {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    max-width: 100%;
+
+    .step-dot {
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: col.$text-main;
+      transition: background-color 0.25s ease;
+
+      &.active {
+        background: col.$primary;
+      }
+    }
+  }
 }

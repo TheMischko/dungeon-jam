@@ -107,4 +107,30 @@ describe('TrackTransitionService', () => {
 
     expect(service.activeTrack.getValue()).toBeUndefined();
   });
+
+  it('should still auto-advance to next track when playing a new track while previous track was paused', async () => {
+    const mockTrack3: Track = {
+      id: 'track-3',
+      name: 'Track 3',
+      duration: 180,
+      path: '/audio/track3.mp3',
+      url: 'http://audio/track3.mp3',
+    } as unknown as Track;
+
+    await service.play(mockTrack1);
+    const firstHowl = service.activeTrack.getValue()!;
+    (firstHowl as any).howl = { pause: vi.fn(), stop: vi.fn(), unload: vi.fn() };
+    service.pause();
+    expect(firstHowl.currentState).toBe(PlayingTrackState.PAUSED);
+
+    service.setPullNextTrackFn(() => mockTrack3);
+    await service.play(mockTrack2);
+    expect(service.activeTrack.getValue()?.track.id).toBe('track-2');
+
+    const secondHowl = service.activeTrack.getValue()!;
+    (secondHowl as any).trackStateSubject.next(PlayingTrackState.ENDED);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(service.activeTrack.getValue()?.track.id).toBe('track-3');
+  });
 });

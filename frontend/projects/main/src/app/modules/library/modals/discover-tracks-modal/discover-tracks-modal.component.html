@@ -19,6 +19,7 @@
       [paginationPages]="PAGE_SIZES"
       [initialPageSize]="batchSize()"
       [initialQuery]="tracksQuery()"
+      [excludedPlaylistId]="playlist.id"
       (queryChange)="updateQuery($event)"
       (selectionChange)="selectionChanged($event)"
       (playTrack)="playTrack($event)"

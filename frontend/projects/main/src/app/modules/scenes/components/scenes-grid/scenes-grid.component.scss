@@ -54,6 +54,7 @@
 .scenes-grid {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
 }
 
 .is-playing-overlay {

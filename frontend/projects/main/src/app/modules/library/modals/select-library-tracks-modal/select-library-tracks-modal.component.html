@@ -14,6 +14,7 @@
       [showActionsColumn]="false"
       [playingTrackId]="trackIdPlaying()"
       [hiddenColumns]="['duration']"
+      [excludedPlaylistId]="excludedPlaylistId"
       (queryChange)="tracksQuery.set($event)"
       (selectionChange)="selectionChanged($event)"
       (playTrack)="playTrack($event)"

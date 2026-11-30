@@ -171,6 +171,25 @@ export class PlaybackService {
     }
   }
 
+  async replaceQueue(tracks: Track[], metadata?: PlayMetadata) {
+    this.trackTransitionService.nextTrack.getValue()?.dispose();
+    this.trackTransitionService.nextTrack.next(undefined);
+    if (tracks.length === 0) {
+      this.queueManager.reset();
+      this.queueManager.replaceUpcomingQueue([]);
+      this.metadata.next({});
+      await this.trackTransitionService.stop();
+      return;
+    }
+    this.metadata.next(metadata ?? {});
+    const activeHowlTrack = this.trackTransitionService.activeTrack.getValue();
+    if (activeHowlTrack) {
+      this.queueManager.replaceUpcomingQueue(tracks, activeHowlTrack.track.id);
+    } else {
+      await this.playTracks(tracks, metadata);
+    }
+  }
+
   async playNext(): Promise<void> {
     const currentState = await firstValueFrom(this.playback$);
     const nextTrack = this.queueManager.advanceNext(

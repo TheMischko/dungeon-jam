@@ -8,6 +8,21 @@ export class SidebarNavigationPage extends BaseSidebarPage {
   }
 
   async clickOnItem(itemText: string): Promise<void> {
+    if (itemText === 'Sessions') {
+      const childItem = this.page
+        .locator('app-sidebar-item .child-item', { hasText: 'Sessions' })
+        .first();
+      if (!(await childItem.isVisible())) {
+        const scenesToggle = this.page
+          .locator('app-sidebar-item', { hasText: 'Scenes' })
+          .locator('.toggle-button')
+          .first();
+        await scenesToggle.click();
+      }
+      await childItem.waitFor({ state: 'visible' });
+      await childItem.click();
+      return;
+    }
     const items = this.page.locator(SidebarSelectors.SIDEBAR_ITEM);
     const item = items.getByText(itemText, { exact: false });
     await item.click({

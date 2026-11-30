@@ -4,12 +4,14 @@ import { BehaviorSubject, Observable, Subscription } from 'rxjs';
 import { PlayingTrackState } from '../models/playback.model';
 import { HowlTrack } from '../utils/howl-track';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { PlaybackService } from './playback.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AudioPlayerService {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly playbackService = inject(PlaybackService);
 
   private howlTrack: HowlTrack | undefined;
 
@@ -22,6 +24,14 @@ export class AudioPlayerService {
   private volume = signal<number>(1);
   private playIdRef = 0;
 
+  constructor() {
+    this.playbackService.volume$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((volume) => {
+        this.setVolume(volume);
+      });
+  }
+
   get position$(): Observable<number> {
     return this.positionSubject.asObservable();
   }
@@ -30,29 +40,36 @@ export class AudioPlayerService {
     return this.trackStateSubject.asObservable();
   }
 
-  async play(track: Track) {
+  async play(track: Track, startPosition?: number) {
     const id = ++this.playIdRef;
     this.stop();
-    // Prevents race condition while track is loading and another `play` is called
+    this.playbackService.pause();
     if (id !== this.playIdRef) {
       return;
     }
-    this.howlTrack = new HowlTrack(track, this.volume());
+    const howlTrack = new HowlTrack(track, this.volume());
+    if (startPosition !== undefined) {
+      howlTrack.seek(startPosition);
+    }
+    this.howlTrack = howlTrack;
 
     this.trackPositionSubscription?.unsubscribe();
-    this.trackPositionSubscription = this.howlTrack.position$
+    this.trackPositionSubscription = howlTrack.position$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((position) => {
         this.positionSubject.next(position);
       });
 
     this.trackStateSubscription?.unsubscribe();
-    this.trackStateSubscription = this.howlTrack.state$
+    this.trackStateSubscription = howlTrack.state$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((state) => {
         this.trackStateSubject.next(state);
       });
-    await this.howlTrack.play();
+    await howlTrack.play();
+    if (id !== this.playIdRef) {
+      howlTrack.dispose();
+    }
   }
 
   pause() {

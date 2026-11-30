@@ -10,7 +10,11 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { Scene, SceneInsertQuery } from '@shared/models/scene.model';
+import {
+  Scene,
+  SceneInsertQuery,
+  SceneUpdateQuery,
+} from '@shared/models/scene.model';
 import { PlaylistStore } from '@general/stores/playlist.store';
 import { PlaylistTracksStore } from '../../../../stores/playlist-tracks.store';
 import { SoundEffectStore } from '@general/stores/sound-effect.store';
@@ -30,7 +34,7 @@ import {
   toObservable,
   toSignal,
 } from '@angular/core/rxjs-interop';
-import { debounceTime, map, Observable } from 'rxjs';
+import { debounceTime, map, Observable, of } from 'rxjs';
 import { SoundEffectVolumeChange } from '../../../../models/sound-effect.model';
 import { PlaybackService } from '../../../../services/playback.service';
 import { SoundEffectsPlayerService } from '../../../../services/sound-effects-player.service';
@@ -46,6 +50,12 @@ import {
   createSessionContext,
   TrackHighlightContext,
 } from '../../../../models/track-highlight.model';
+import {
+  PlaylistSelectionModalComponent,
+  PlaylistSelectionModalData,
+} from '../../../playlist/modals/playlist-selection-modal/playlist-selection-modal.component';
+import { RedirectService } from '@general';
+import { RedirectPath } from '@shared/models/redirect.model';
 
 @Component({
   selector: 'app-scene-console-smart',
@@ -67,6 +77,7 @@ export class SceneConsoleSmartComponent implements OnInit {
   readonly playbackService = inject(PlaybackService);
   readonly soundEffectsPlayerService = inject(SoundEffectsPlayerService);
   readonly scenePlayerService = inject(ScenePlayerService);
+  readonly redirectService = inject(RedirectService);
 
   readonly scene = input.required<Scene>();
   readonly viewMode = input<boolean>(false);
@@ -77,17 +88,26 @@ export class SceneConsoleSmartComponent implements OnInit {
 
   readonly tagsMap = this.tagsStore.entityMap;
   readonly playlist = signal<Playlist | null | undefined>(undefined);
-  readonly tracks = signal<Track[]>([]);
   readonly ambience = signal<SoundEffect[]>([]);
   readonly stingers = signal<SoundEffect[]>([]);
   readonly sceneImageUrl = signal<string | undefined>(undefined);
   readonly soundEffectsVolumeMap = signal<Record<string, number>>({});
   readonly tracksQuery = signal<QueryOptions>({});
+  readonly includeChildrenTracks = signal<boolean>(false);
   readonly playingSoundEffects = toSignal(
     this.soundEffectsPlayerService.playingEffects$,
     { initialValue: [] }
   );
   private readonly playbackState = toSignal(this.playbackService.playback$);
+
+  readonly tracks = computed<Track[]>(() => {
+    if (!this.playlist()) {
+      return [];
+    }
+
+    return this.playlistTracksStore.entities();
+  });
+
   readonly playingTrack = computed(() => {
     const playbackState = this.playbackState();
     if (
@@ -109,12 +129,14 @@ export class SceneConsoleSmartComponent implements OnInit {
   });
 
   readonly scenePlaying = computed(() => {
+    const sceneId = this.scene().id;
     const playbackState = this.playbackState();
-    if (!playbackState) {
-      return false;
-    }
-    const playingSceneId = playbackState.sceneId;
-    return playingSceneId === this.scene().id;
+    const musicPlayingForScene =
+      !!playbackState?.isPlaying && playbackState.sceneId === sceneId;
+    const ambiencePlayingForScene =
+      this.scenePlayerService.playingSceneId?.() === sceneId &&
+      this.ambiencePlaying();
+    return musicPlayingForScene || ambiencePlayingForScene;
   });
 
   readonly playMap = computed(() => {
@@ -131,6 +153,7 @@ export class SceneConsoleSmartComponent implements OnInit {
 
   readonly playlistTracksQuery = computed<PlaylistTracksQuery>(() => ({
     playlistId: this.playlist()?.id ?? '',
+    includeChildren: this.includeChildrenTracks(),
     ...this.tracksQuery(),
   }));
   readonly playlistTracksQuery$ = toObservable(this.playlistTracksQuery).pipe(
@@ -166,11 +189,6 @@ export class SceneConsoleSmartComponent implements OnInit {
         return;
       }
       this.playlist.set(playlist);
-    });
-
-    effect(() => {
-      const playlistTracks = this.playlistTracksStore.entities();
-      this.tracks.set(playlistTracks);
     });
 
     effect(() => {
@@ -228,17 +246,13 @@ export class SceneConsoleSmartComponent implements OnInit {
 
     effect(() => {
       const scene = this.scene();
-      if (!scene || !scene.imageUrl) {
+      if (!scene) {
         return;
       }
-      const imageSub = this.imageApiService
-        .fetchImage(scene.imageUrl)
-        .subscribe((image) => {
-          if (!image) {
-            return;
-          }
-          this.sceneImageUrl.set(image);
-        });
+      this.includeChildrenTracks.set(scene.includeChildrenTracks ?? false);
+      const imageSub = this.loadSceneImage(scene).subscribe((image) => {
+        this.sceneImageUrl.set(image ?? undefined);
+      });
 
       return () => {
         imageSub.unsubscribe();
@@ -348,9 +362,17 @@ export class SceneConsoleSmartComponent implements OnInit {
   }
 
   protected playScene() {
+    const scene = this.scene();
+    if (scene.playlistId && !this.tracks().length) {
+      this.scenePlayerService
+        .playScene(scene.id, this.sessionId())
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe();
+      return;
+    }
     this.scenePlayerService
       .playSceneWithData(
-        this.scene(),
+        scene,
         this.tracks(),
         this.ambience(),
         this.sessionId()
@@ -423,10 +445,16 @@ export class SceneConsoleSmartComponent implements OnInit {
   }
 
   protected async playSceneTrack(track: Track) {
-    const restOfSceneTracks = this.tracks().filter((t) => t.id !== track.id);
-    this.playbackService.pause();
+    const tracks = this.tracks();
+    const trackIndex = tracks.findIndex((t) => t.id === track.id);
+    const restOfSceneTracks =
+      trackIndex >= 0
+        ? [...tracks.slice(trackIndex + 1), ...tracks.slice(0, trackIndex)]
+        : tracks.filter((t) => t.id !== track.id);
+    const sessionId = this.sessionId();
     await this.playbackService.play(track, restOfSceneTracks, {
       sceneId: this.scene().id,
+      ...(sessionId && { sessionId }),
     });
   }
 
@@ -461,13 +489,116 @@ export class SceneConsoleSmartComponent implements OnInit {
           return;
         }
 
+        const currentScene = this.scene();
+        const nextPlaylistId = result.playlistId ?? null;
         this.scenesStore.update(
-          sceneInsertQueryToUpdateQuery(result, this.scene())
+          sceneInsertQueryToUpdateQuery(result, currentScene)
         );
+        if (nextPlaylistId !== currentScene.playlistId && this.scenePlaying()) {
+          void this.scenePlayerService.continueWithNewPlaylist(
+            { ...currentScene, playlistId: nextPlaylistId },
+            this.sessionId()
+          );
+        }
       });
   }
 
   protected playTrackNext(track: Track) {
     this.playbackService.injectNext(track);
+  }
+
+  private loadSceneImage(scene: Scene): Observable<string | null> {
+    if (!scene) {
+      return of(null);
+    }
+
+    if (!scene.imageUrl) {
+      if (scene.playlistId) {
+        const playlistMap = this.playlistStore.entityMap();
+        const playlist = playlistMap[scene.playlistId];
+        if (playlist && playlist.imageUrl) {
+          return this.imageApiService.fetchImage(playlist.imageUrl);
+        }
+      }
+      return of(null);
+    }
+
+    return this.imageApiService.fetchImage(scene.imageUrl);
+  }
+
+  protected toggleIncludeChildrenTrack(value: boolean) {
+    this.includeChildrenTracks.set(value);
+    const scene = this.scene();
+    const updateQuery: SceneUpdateQuery = {
+      id: scene.id,
+      includeChildrenTracks: value,
+    };
+    this.scenesStore.update(updateQuery);
+    if (scene.playlistId && this.scenePlaying()) {
+      void this.scenePlayerService.continueWithNewPlaylist(
+        { ...scene, includeChildrenTracks: value },
+        this.sessionId()
+      );
+    }
+  }
+
+  protected openSelectPlaylistDialog() {
+    const data: PlaylistSelectionModalData = {
+      selectedPlaylist: this.playlist() ?? null,
+    };
+
+    const dialogRef = this.dialogService.open<
+      PlaylistSelectionModalComponent,
+      Playlist | null
+    >(PlaylistSelectionModalComponent, { data });
+
+    dialogRef.afterClosed$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result) => {
+        this.handlePlaylistSelected(result);
+      });
+  }
+
+  private handlePlaylistSelected(playlist: undefined | null | Playlist): void {
+    if (playlist === undefined) {
+      return;
+    }
+
+    const currentPlaylist = this.playlist();
+    if (playlist === null && currentPlaylist === null) {
+      return;
+    }
+
+    if (
+      currentPlaylist &&
+      playlist !== null &&
+      playlist.id === currentPlaylist.id
+    ) {
+      return;
+    }
+
+    const scene = this.scene();
+    const nextPlaylistId = !!playlist ? playlist.id : playlist;
+    this.scenesStore.update({
+      id: scene.id,
+      playlistId: nextPlaylistId,
+    });
+    if (this.scenePlaying()) {
+      void this.scenePlayerService.continueWithNewPlaylist(
+        { ...scene, playlistId: nextPlaylistId },
+        this.sessionId()
+      );
+    }
+  }
+
+  protected navigateToCurrentPlaylist() {
+    const playlist = this.playlist();
+    if (!playlist) {
+      return;
+    }
+    this.redirectService.triggerRedirect({
+      path: RedirectPath.PLAYLISTS,
+      params: { playlistId: playlist.id },
+    });
   }
 }

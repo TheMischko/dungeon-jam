@@ -6,6 +6,7 @@ import {
   inject,
   input,
   OnInit,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -14,9 +15,19 @@ import { Playlist, PlaylistUpdateQuery } from '@shared/models/playlist.model';
 import { SortDirection } from '@shared/models/common.model';
 import { QueryRequest } from '@shared/models/request.model';
 import { PlaylistStore } from '@general/stores/playlist.store';
+import { PlaylistApiService } from '@general/services/playlist-api.service';
 import { PlaybackService } from '../../../../../../services/playback.service';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { forkJoin, map, Observable, of, take, tap } from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  take,
+  tap,
+} from 'rxjs';
 import { TrackService } from '../../../../../../services/track.service';
 import { TagsStore } from '@general/stores/tags.store';
 import { PlaylistWithTagData } from '@general/models/playlist.model';
@@ -49,6 +60,7 @@ import { RedirectPath } from '@shared/models/redirect.model';
 })
 export class PlaylistGridSmartComponent implements OnInit {
   readonly playlistStore = inject(PlaylistStore);
+  readonly playlistApiService = inject(PlaylistApiService);
   readonly tagsStore = inject(TagsStore);
   readonly playbackService = inject(PlaybackService);
   readonly trackService = inject(TrackService);
@@ -57,9 +69,19 @@ export class PlaylistGridSmartComponent implements OnInit {
 
   readonly showControls = input<boolean>(true);
   readonly limit = input<number | undefined>(undefined);
+  readonly itemPlayable = input<boolean>(true);
+  readonly itemSelectable = input<boolean>(false);
+  readonly itemDetailNavigation = input<boolean>(true);
+  readonly reorderingEnabled = input<boolean>(true);
+  readonly showActions = input<boolean>(true);
+  readonly initialSize = input<number>(0.75);
+  readonly initialSelection = input<Playlist | null>(null);
+
+  readonly selected = output<Playlist | null>();
 
   readonly playlistImageMap = signal<Record<string, string | null>>({});
   readonly sizeSliderValue = signal<number>(0.75);
+  readonly selectedPlaylist = signal<Playlist | null>(null);
   readonly searchFilter = signal<string>('');
   readonly sortDirection = signal<SortDirection>(SortDirection.ASC);
   readonly sortBy = signal<Extract<keyof Playlist, string>>('order');
@@ -73,6 +95,9 @@ export class PlaylistGridSmartComponent implements OnInit {
   });
 
   readonly playlists = signal<Playlist[]>([]);
+  private readonly selectableFilteredPlaylists = signal<Playlist[] | null>(
+    null
+  );
   readonly dataSet = computed<PlaylistWithTagData[]>(() => {
     const loading = this.loading();
     if (loading) {
@@ -126,7 +151,38 @@ export class PlaylistGridSmartComponent implements OnInit {
     this.playlistStore.updateOrderMap(this.parentId);
 
     effect(() => {
-      const playlists = this.playlistStore.entities();
+      this.sizeSliderValue.set(this.initialSize());
+    });
+
+    effect(() => {
+      this.selectedPlaylist.set(this.initialSelection() ?? null);
+    });
+
+    effect(() => {
+      if (!this.itemSelectable()) {
+        this.selectableFilteredPlaylists.set(null);
+        return;
+      }
+      const search = this.searchFilter().trim();
+      if (!search) {
+        this.selectableFilteredPlaylists.set(null);
+        return;
+      }
+      const sub = this.playlistApiService
+        .getAllPlaylists({ search })
+        .pipe(catchError(() => EMPTY))
+        .subscribe((results) => {
+          this.selectableFilteredPlaylists.set(results);
+        });
+      return () => sub.unsubscribe();
+    });
+
+    effect(() => {
+      const storePlaylists = this.playlistStore.entities();
+      const playlists =
+        this.itemSelectable() && this.selectableFilteredPlaylists() !== null
+          ? this.selectableFilteredPlaylists()!
+          : storePlaylists;
       const parentId = this.parentId();
       const orderMap = parentId
         ? this.playlistStore.parentOrderMaps()[parentId]
@@ -144,6 +200,15 @@ export class PlaylistGridSmartComponent implements OnInit {
   }
 
   ngOnInit() {
+    if (this.itemSelectable()) {
+      if (
+        !this.playlistStore.entities().length &&
+        !this.playlistStore.loading()
+      ) {
+        this.playlistStore.load({});
+      }
+      return;
+    }
     this.playlistStore.load(this.queryOptions);
   }
 
@@ -172,6 +237,22 @@ export class PlaylistGridSmartComponent implements OnInit {
 
   pausePlaylist() {
     this.playbackService.pause();
+  }
+
+  onPlaylistClick(playlistId: string) {
+    if (this.itemSelectable()) {
+      const next =
+        this.selectedPlaylist()?.id === playlistId
+          ? null
+          : (this.playlistStore.entityMap()[playlistId] ??
+            this.playlists().find((p) => p.id === playlistId) ??
+            null);
+      this.selectedPlaylist.set(next);
+      this.selected.emit(next);
+    }
+    if (this.itemDetailNavigation()) {
+      this.showPlaylistDetails(playlistId);
+    }
   }
 
   showPlaylistDetails(playlistId: string) {
@@ -215,6 +296,9 @@ export class PlaylistGridSmartComponent implements OnInit {
   }
 
   protected reorderPlaylist(event: CdkDragDrop<PlaylistWithTagData[]>) {
+    if (event.currentIndex === event.previousIndex) {
+      return;
+    }
     const dataSet = this.dataSet();
     const item = dataSet[event.previousIndex];
     if (!item) {

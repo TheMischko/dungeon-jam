@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { PlaybackService } from './playback.service';
 import { SoundEffectsPlayerService } from './sound-effects-player.service';
 import { ScenesStore } from '@general/stores/scenes.store';
@@ -6,7 +6,7 @@ import { TrackService } from './track.service';
 import { SoundEffectStore } from '@general/stores/sound-effect.store';
 import { Scene, SceneSoundEffectRef } from '@shared/models/scene.model';
 import { SoundEffect } from '@shared/models/sound-effect.model';
-import { EMPTY, from, map, Observable, of, switchMap } from 'rxjs';
+import { EMPTY, firstValueFrom, from, map, Observable, of, switchMap } from 'rxjs';
 import { Track } from '@shared/models/track.model';
 import { ToastService } from '@general/services/toast.service';
 import { ToastType } from '@general/models/toast.model';
@@ -26,6 +26,7 @@ export class ScenePlayerService {
   private readonly toastService = inject(ToastService);
 
   private readonly playingScene = signal<Scene | undefined>(undefined);
+  readonly playingSceneId = computed(() => this.playingScene()?.id ?? null);
 
   constructor() {
     if (!this.scenesStore.entities().length && !this.scenesStore.loading()) {
@@ -56,7 +57,7 @@ export class ScenePlayerService {
     if (!scene.playlistId) {
       if (ambience.length) {
         console.warn(`Scene with ID ${sceneId} has no tracks.`);
-        return from(this.playAmbience(ambience));
+        return this.playSceneWithData(scene, [], ambience, sessionId);
       }
       this.toastService.createToast(
         'Play error',
@@ -68,7 +69,10 @@ export class ScenePlayerService {
     }
 
     return this.trackService
-      .getTracksByPlaylist({ playlistId: scene.playlistId })
+      .getTracksByPlaylist({
+        playlistId: scene.playlistId,
+        includeChildren: scene.includeChildrenTracks,
+      })
       .pipe(
         switchMap((tracks) => {
           return this.playSceneWithData(scene, tracks, ambience, sessionId);
@@ -104,6 +108,25 @@ export class ScenePlayerService {
       switchMap(() =>
         !!ambience?.length ? from(this.playAmbience(ambience)) : of(void 0)
       )
+    );
+  }
+
+  public async continueWithNewPlaylist(
+    scene: Scene,
+    sessionId?: string
+  ): Promise<void> {
+    const tracks = scene.playlistId
+      ? await firstValueFrom(
+          this.trackService.getTracksByPlaylist({
+            playlistId: scene.playlistId,
+            includeChildren: scene.includeChildrenTracks,
+          })
+        )
+      : [];
+
+    await this.playbackService.replaceQueue(
+      tracks,
+      this.getPlayMetadata(scene, sessionId)
     );
   }
 

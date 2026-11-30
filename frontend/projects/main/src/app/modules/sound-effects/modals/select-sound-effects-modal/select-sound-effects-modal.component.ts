@@ -123,13 +123,12 @@ export class SelectSoundEffectsModalComponent implements OnDestroy {
     if (this.currentlyPlaying()) {
       this.stopEffect();
     }
-    await this.audioPlayerService.play(soundEffectToTrack(soundEffect));
+    const previewPos = soundEffect.duration > 60 ? 30 : 1;
     this.currentlyPlaying.set(soundEffect);
-    if (soundEffect.duration > 60) {
-      this.audioPlayerService.seek(30);
-    } else {
-      this.audioPlayerService.seek(1);
-    }
+    await this.audioPlayerService.play(
+      soundEffectToTrack(soundEffect),
+      previewPos
+    );
   }
 
   protected stopEffect() {

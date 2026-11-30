@@ -47,6 +47,7 @@ export class GridItemComponent<T> {
   readonly sizeConfig = input<GridItemSizeConfig>(BigSizeGridItemConfig);
   readonly dataItem = input<T>();
   readonly actions = input<ActionsMenuConfig<T, unknown>[]>([]);
+  readonly outlined = input<boolean>(false);
 
   readonly clicked = output<void>();
 
@@ -63,12 +64,25 @@ export class GridItemComponent<T> {
   readonly fallbackIconSize = computed<number>(() => {
     return this.sizeConfig().imageSize / 2;
   });
+  readonly propertiesSizeStyle = computed<Record<string, string>>(() => {
+    const size = `${this.sizeConfig().imageSize ?? 250}px`;
+    return {
+      width: size,
+    };
+  });
   readonly titleSizeStyle = computed<Record<string, unknown>>(() => {
     const sizeConfig = this.sizeConfig();
     return {
       'font-weight': sizeConfig.titleBold ? 'bold' : 'normal',
       'font-size': `${sizeConfig.titleSize}px`,
       'max-width': `${(sizeConfig.imageSize ?? 250) - 10}px`,
+    };
+  });
+  readonly tagsSizeStyle = computed<Record<string, string>>(() => {
+    const titleSize = this.sizeConfig().titleSize ?? 16;
+    const tagFontSize = Math.min(12, Math.max(10, titleSize - 3));
+    return {
+      'font-size': `${tagFontSize}px`,
     };
   });
 

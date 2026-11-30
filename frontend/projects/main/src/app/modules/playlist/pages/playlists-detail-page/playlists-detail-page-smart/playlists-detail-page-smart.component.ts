@@ -334,6 +334,7 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
     >(SelectLibraryTracksModalComponent, {
       data: {
         excludedTrackIds: this.tracks().map((track) => track.id),
+        excludedPlaylistId: this.playlist()?.id,
       },
     } as SelectLibraryTracksModalConfig);
 

@@ -28,6 +28,8 @@ import {
 import { createAppError } from '../utils/create-app-error';
 import { ErrorCode } from '@shared/models/error.model';
 import { withAppError } from '../utils/ipc-handler';
+import { EntitySyncManager } from './entity-sync.manager';
+import { SyncEntityType } from '@shared/models/entity-sync.model';
 
 export class PlaylistManager {
   private static _instance: PlaylistManager;
@@ -37,7 +39,8 @@ export class PlaylistManager {
     private database: DatabaseWrapper,
     private playlistProvider: DatabaseProvider<Playlist>,
     private imageManager: ImageManager,
-    private displayOrderManager: DisplayOrderManager
+    private displayOrderManager: DisplayOrderManager,
+    private entitySyncManager: EntitySyncManager
   ) {}
 
   public static async getInstance() {
@@ -54,11 +57,13 @@ export class PlaylistManager {
         .complete();
       const imageManager = await ImageManager.getInstance();
       const orderManager = await DisplayOrderManager.getInstance();
+      const entitySyncManager = await EntitySyncManager.getInstance();
       PlaylistManager._instance = new PlaylistManager(
         database,
         provider,
         imageManager,
-        orderManager
+        orderManager,
+        entitySyncManager
       );
       PlaylistManager._instance.registerChannels();
       await PlaylistManager._instance.repairOrderRecordsInit();
@@ -83,9 +88,9 @@ export class PlaylistManager {
     );
     ipcMain.handle(
       PlaylistChannel.INSERT,
-      withAppError(async (_, query: PlaylistInsertQuery) => {
+      withAppError(async (ipcEvent, query: PlaylistInsertQuery) => {
         this.logger.log('Inserting playlist', { query });
-        return await this.insert(query);
+        return await this.insert(query, ipcEvent);
       })
     );
     ipcMain.handle(
@@ -97,9 +102,9 @@ export class PlaylistManager {
     );
     ipcMain.handle(
       PlaylistChannel.UPDATE,
-      withAppError(async (_, query: PlaylistUpdateQuery) => {
+      withAppError(async (ipcEvent, query: PlaylistUpdateQuery) => {
         this.logger.log('Update playlist', { query });
-        return await this.update(query);
+        return await this.update(query, ipcEvent);
       })
     );
     ipcMain.handle(
@@ -111,16 +116,16 @@ export class PlaylistManager {
     );
     ipcMain.handle(
       PlaylistChannel.DELETE,
-      withAppError(async (_, id: string) => {
+      withAppError(async (ipcEvent, id: string) => {
         this.logger.log('Deleting playlist', { id });
-        return await this.delete(id);
+        return await this.delete(id, ipcEvent);
       })
     );
     ipcMain.handle(
       PlaylistChannel.CHANGE_RELATIVE_ORDER,
-      withAppError(async (_, query: PlaylistRelativeReorderQuery) => {
+      withAppError(async (ipcEvent, query: PlaylistRelativeReorderQuery) => {
         this.logger.log('Changing relative order of a playlist', { query });
-        return await this.changePlaylistRelativeOrder(query);
+        return await this.changePlaylistRelativeOrder(query, ipcEvent);
       })
     );
   }
@@ -154,7 +159,10 @@ export class PlaylistManager {
     return playlists;
   }
 
-  async insert(query: PlaylistInsertQuery): Promise<Playlist> {
+  async insert(
+    query: PlaylistInsertQuery,
+    ipcEvent: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
+  ): Promise<Playlist> {
     const playlists = await this.playlistProvider.getAll();
     const imageUrl = query.imageUrl
       ? await this.imageManager.processAndSaveImage(
@@ -174,7 +182,8 @@ export class PlaylistManager {
 
       await this.setParentOwnership(
         query.parentPlaylistId ?? undefined,
-        createdPlaylist.id
+        createdPlaylist.id,
+        ipcEvent
       );
 
       await this.displayOrderManager.appendEntity(
@@ -182,6 +191,15 @@ export class PlaylistManager {
         OrderableEntityType.Playlist,
         PlaylistOrderContext.Landing
       );
+
+      this.emitSyncEvent('updated', undefined, ipcEvent?.processId);
+      if (query.parentPlaylistId) {
+        this.emitSyncEvent(
+          'updated',
+          query.parentPlaylistId,
+          ipcEvent?.processId
+        );
+      }
 
       return createdPlaylist;
     } catch (e) {
@@ -233,7 +251,10 @@ export class PlaylistManager {
     );
   }
 
-  async update(query: PlaylistUpdateQuery): Promise<Playlist> {
+  async update(
+    query: PlaylistUpdateQuery,
+    ipcEvent?: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
+  ): Promise<Playlist> {
     if (!query.id) {
       throw createAppError(
         ErrorCode.PlaylistIdRequired,
@@ -299,15 +320,32 @@ export class PlaylistManager {
       dateUpdated: new Date(),
     };
     try {
-      await this.assertNoParentCycle(query.parentPlaylistId, updatedPlaylist.id);
+      if (query.parentPlaylistId) {
+        await this.assertNoParentCycle(
+          query.parentPlaylistId,
+          updatedPlaylist.id
+        );
+      }
       await this.playlistProvider.replaceRecord(updatedPlaylist);
-      await this.setParentOwnership(query.parentPlaylistId, updatedPlaylist.id);
+      await this.setParentOwnership(
+        query.parentPlaylistId,
+        updatedPlaylist.id,
+        ipcEvent
+      );
 
       const finalizedPlaylist = await this.getById(playlist.id);
       if (!finalizedPlaylist) {
         throw createAppError(
           ErrorCode.GenericError,
           'Could not find the updated playlist.'
+        );
+      }
+      this.emitSyncEvent('updated', undefined, ipcEvent?.processId);
+      if (query.parentPlaylistId) {
+        this.emitSyncEvent(
+          'updated',
+          query.parentPlaylistId,
+          ipcEvent?.processId
         );
       }
       return finalizedPlaylist;
@@ -333,7 +371,10 @@ export class PlaylistManager {
     return this.playlistProvider.getBy('id', id);
   }
 
-  async delete(playlistId: string): Promise<void> {
+  async delete(
+    playlistId: string,
+    ipcEvent?: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
+  ): Promise<void> {
     const playlist = await this.getById(playlistId);
     if (!playlist) {
       return;
@@ -347,7 +388,10 @@ export class PlaylistManager {
     const hadChildren = !!playlist.childrenIds?.length;
 
     // 1. Remove this playlist from its parent (if it was a child)
-    const removedParentId = await this.removeParentOwnership(playlistId);
+    const removedParentId = await this.removeParentOwnership(
+      playlistId,
+      ipcEvent
+    );
     const effectiveParentId = parentId ?? removedParentId;
 
     // 2. Clear ownershipId on all children (if it was a parent)
@@ -382,8 +426,8 @@ export class PlaylistManager {
         playlistId
       );
     }
-
     await this.playlistProvider.deleteOne('id', playlistId);
+    this.emitSyncEvent('updated', undefined, ipcEvent?.processId);
   }
 
   async removeTracksFromPlaylists(trackIds: string[]): Promise<number> {
@@ -450,17 +494,22 @@ export class PlaylistManager {
   }
 
   async changePlaylistRelativeOrder(
-    query: PlaylistRelativeReorderQuery
+    query: PlaylistRelativeReorderQuery,
+    ipcEvent: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
   ): Promise<Map<string, DisplayOrder>> {
     if (query.contextType === PlaylistOrderContext.Parent && query.contextId) {
       await this.ensureParentOrderContext(query.contextId);
     }
-    return await this.displayOrderManager.setRelativeDisplayOrder(
+    const newOrderMap = await this.displayOrderManager.setRelativeDisplayOrder(
       query,
       OrderableEntityType.Playlist,
       query.contextType,
       query.contextId
     );
+
+    this.emitSyncEvent('reordered', query.contextId, ipcEvent.processId);
+
+    return newOrderMap;
   }
 
   private createNewPlaylist(
@@ -537,7 +586,8 @@ export class PlaylistManager {
 
   private async setParentOwnership(
     parentId: string | null | undefined,
-    childId: string
+    childId: string,
+    ipcEvent?: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
   ): Promise<void> {
     if (parentId === undefined) {
       return;
@@ -546,7 +596,7 @@ export class PlaylistManager {
     await this.assertNoParentCycle(parentId, childId);
 
     if (parentId === null) {
-      const oldParentId = await this.removeParentOwnership(childId);
+      const oldParentId = await this.removeParentOwnership(childId, ipcEvent);
       if (oldParentId) {
         await this.displayOrderManager.removeFromCollection(
           childId,
@@ -575,7 +625,7 @@ export class PlaylistManager {
       return;
     }
 
-    const oldParentId = await this.removeParentOwnership(childId);
+    const oldParentId = await this.removeParentOwnership(childId, ipcEvent);
     if (oldParentId && oldParentId !== parentId) {
       await this.displayOrderManager.removeFromCollection(
         childId,
@@ -585,22 +635,21 @@ export class PlaylistManager {
       );
     }
 
-    const refreshedChild = (await this.getById(childId)) ?? childPlaylist;
-    if (refreshedChild.ownershipId !== parentPlaylist.id) {
+    if (childPlaylist.ownershipId !== parentPlaylist.id) {
       const updatedChild: Playlist = {
-        ...refreshedChild,
+        ...childPlaylist,
         ownershipId: parentPlaylist.id,
       };
       await this.playlistProvider.replaceRecord(updatedChild);
     }
 
-    const refreshedParent = (await this.getById(parentId)) ?? parentPlaylist;
-    if (!refreshedParent.childrenIds?.includes(childId)) {
+    if (!parentPlaylist.childrenIds?.includes(childId)) {
       const updatedParent: Playlist = {
-        ...refreshedParent,
-        childrenIds: [...(refreshedParent.childrenIds ?? []), childId],
+        ...parentPlaylist,
+        childrenIds: [...(parentPlaylist.childrenIds ?? []), childId],
       };
       await this.playlistProvider.replaceRecord(updatedParent);
+      this.emitSyncEvent('updated', updatedParent.id, ipcEvent?.processId);
     }
 
     const existingOrderedIds =
@@ -712,7 +761,8 @@ export class PlaylistManager {
   }
 
   private async removeParentOwnership(
-    childId: string
+    childId: string,
+    ipcEvent?: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent
   ): Promise<string | undefined> {
     const playlists = await this.getAll({});
     const child = playlists.find((playlist) => playlist.id === childId);
@@ -733,6 +783,7 @@ export class PlaylistManager {
       ...parent,
       childrenIds,
     });
+    this.emitSyncEvent('updated', parent.id, ipcEvent?.processId);
     return parent.id ?? oldOwnershipId;
   }
 
@@ -760,5 +811,20 @@ export class PlaylistManager {
         parentId
       );
     }
+  }
+
+  private emitSyncEvent(
+    type: 'updated' | 'reordered',
+    contextId: string | undefined,
+    senderId: number | undefined
+  ): void {
+    this.entitySyncManager.emitSyncEvent(
+      {
+        entityType: SyncEntityType.Playlist,
+        change: type,
+        contextId,
+      },
+      senderId
+    );
   }
 }

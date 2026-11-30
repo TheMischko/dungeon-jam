@@ -26,6 +26,8 @@ import { IconButtonComponent } from '@general/components/buttons/icon-button/ico
 import { LucideIconData } from '@lucide/angular';
 import { ActionsMenuBaseConfig } from '@general/components/display/actions-menu/actions-menu.component';
 import { TrackHighlightContext } from '../../../../models/track-highlight.model';
+import { SwitchComponent } from '@general/components/controls/switch/switch.component';
+import { MatButton } from '@angular/material/button';
 
 @Component({
   selector: 'app-scene-console',
@@ -37,6 +39,8 @@ import { TrackHighlightContext } from '../../../../models/track-highlight.model'
     SceneSoundEffectsListComponent,
     AddSoundEffectsSectionComponent,
     IconButtonComponent,
+    SwitchComponent,
+    MatButton,
   ],
   templateUrl: './scene-console.component.html',
   styleUrl: './scene-console.component.scss',
@@ -75,6 +79,9 @@ export class SceneConsoleComponent {
   readonly editScene = output<Scene>();
   readonly deleteScene = output<Scene>();
   readonly playTrackNext = output<Track>();
+  readonly includeChildrenToggle = output<boolean>();
+  readonly assignPlaylist = output<void>();
+  readonly navigateToPlaylist = output<void>();
 
   readonly hiddenContent = signal<boolean>(false);
 
@@ -132,7 +139,32 @@ export class SceneConsoleComponent {
     return this.hiddenContent() ? this.CollapsedIcon : this.ExpandedIcon;
   });
 
-  readonly noPlaylistText = 'This scene has no playlist attached yet.';
+  readonly noPlaylistText = computed(() => {
+    const scene = this.scene();
+    if (!scene || this.loading()) {
+      return '';
+    }
+    if (!scene.playlistId) {
+      return 'This scene has no playlist attached yet.';
+    }
+
+    const playlist = this.playlist();
+    if (!playlist) {
+      return 'No playlist data available.';
+    }
+
+    const hasChildrenWithInclude =
+      !!scene.includeChildrenTracks && !!playlist.childrenIds?.length;
+    if (playlist.trackIds.length === 0 && !hasChildrenWithInclude) {
+      return 'The assigned playlist is empty.';
+    }
+
+    if (this.tracks().length === 0) {
+      return 'No matching tracks found.';
+    }
+
+    return 'No playlist data available.';
+  });
 
   constructor() {
     effect(() => {

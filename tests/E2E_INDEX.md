@@ -43,6 +43,10 @@ npm run test:e2e -- --tags "@sound-effects"
 # Auto Update & New Version Available modal
 npm run test:e2e -- --tags "@updates"
 
+# Scenes & Sessions
+npm run test:e2e -- --tags "@scenes"
+npm run test:e2e -- --tags "@sessions"
+
 # Sidebar navigation
 ```
 
@@ -61,9 +65,10 @@ npm run test:e2e -- --tags "@updates"
 | [`tests/features/main/create-playlist.feature`](./features/main/create-playlist.feature) | `@playlists` | 1. **User creates a new playlist through the modal** | Playlist creation modal, form inputs, validation, and appearance on the landing page grid. |
 | [`tests/features/main/playlist-tracks.feature`](./features/main/playlist-tracks.feature) | `@playlists`<br>`@library` | 1. **User adds library tracks to a playlist via the add tracks modal** | Multi-track selection modal, assigning tracks to a playlist, and table display. |
 | [`tests/features/main/child-playlists.feature`](./features/main/child-playlists.feature) | `@playlists`<br>`@child-playlists`<br>`@playback`<br>`@audio` | 1. **User creates child playlists, reorders them persistently, moves a track, and plays a child card** | Child playlist creation, horizontal drag-and-drop reordering persistence (>600 ms after reload), moving parent tracks to a child playlist, and playing a child playlist card with audible sound verification. |
+| [`tests/features/main/scenes-and-sessions.feature`](./features/main/scenes-and-sessions.feature) | `@scenes`<br>`@sessions` | 1. **User creates a Scene via autocomplete, verifies tags and artwork fallback, switches playlists via modal without store pollution, and re-assigns an unassigned playlist inside Session detail**<br>2. **User drag-reorders Scenes and Sessions and custom order persists across reload** | `PlaylistSelectComponent` autocomplete in Scene modal, Scene grid tag rendering, Scene-to-Playlist image fallback, `PlaylistSelectionModal` search isolation & assignment, unassigning/re-assigning via `Select playlist` inside `SessionDetail`, and relative drag-reordering persistence for Scenes and Sessions. |
 | [`tests/features/main/library-upload.feature`](./features/main/library-upload.feature) | `@library` | 1. **User uploads audio files via drag & drop** | Drag & drop file ingestion using CDP sessions, multi-step metadata upload wizard, and library listing. |
 | [`tests/features/main/auto-update.feature`](./features/main/auto-update.feature) | `@updates`<br>`@settings` | 1. **User skips an update and the modal does not reappear on reload or restart**<br>2. **User installs an update and modal does not appear after restarting into the new version**<br>3. **A newer version becomes available after user skipped a previous version**<br>4. **Application is up to date and does not display update modal**<br>5. **Modal does not unexpectedly reopen while navigating through application**<br>6. **User manually checks for updates in settings when application is up to date**<br>7. **User manually checks for updates in settings when a new update is available** | Verifies update notification modal lifecycle, skip persistence, upgrade workflow, manual check from settings, and toast notifications. |
-| [`tests/features/sidebar/sidebar-navigation.feature`](./features/sidebar/sidebar-navigation.feature) | `@sidebar` | 1. **User navigates through the sidebar menu** | Navigation between views (`Playlists`, `Library`, `Tags`, `Sound Effects`). |
+| [`tests/features/sidebar/sidebar-navigation.feature`](./features/sidebar/sidebar-navigation.feature) | `@sidebar` | 1. **User navigates to playlists landing** | Navigation between views (`Library`, `Playlists`, `Sound Effects`, `Tags`, `Settings`). |
 
 ---
 
