@@ -18,6 +18,8 @@ import { createAppError } from '../utils/create-app-error';
 import { ErrorCode } from '@shared/models/error.model';
 import { Scene } from '@shared/models/scene.model';
 import { SceneManager } from './scene.manager';
+import { Playlist } from '@shared/models/playlist.model';
+import { PlaylistManager } from './playlist.manager';
 import { SortDirection } from '@shared/models/common.model';
 import { combineImagesFromUrls } from '../utils/combine-images-from-urls';
 import { LRUCache } from '../../../frontend/projects/general/src/lib/utils/lru-cache';
@@ -320,20 +322,37 @@ export class SessionManager {
     const scenes = await scenesManager.getAll({});
     const scenesMap = new Map(scenes.map((s) => [s.id, s]));
 
+    let playlistsMap: Map<string, Playlist> | undefined;
+    if (scenes.some((s) => !s.imageUrl && !!s.playlistId)) {
+      const playlistManager = await PlaylistManager.getInstance();
+      const playlists = await playlistManager.getAll();
+      playlistsMap = new Map(playlists.map((p) => [p.id, p]));
+    }
+
     let cachedImages = 0;
     let builtImages = 0;
     for (const sessionId of idsSet.values()) {
       const session = sessionsMap.get(sessionId);
       if (!session) continue;
-      const cachedImage = this.imageCache.get(sessionId);
+      const imageUrls = this.resolveSessionImageUrls(
+        session,
+        scenesMap,
+        playlistsMap
+      );
+      if (!imageUrls.length) {
+        imageMap[sessionId] = null;
+        continue;
+      }
+      const cacheKey = `${session.id}:${imageUrls.join('|')}`;
+      const cachedImage = this.imageCache.get(cacheKey);
       if (cachedImage !== undefined) {
         imageMap[sessionId] = cachedImage;
         cachedImages++;
         continue;
       }
-      const newImage = await this.buildSessionImage(session, scenesMap);
+      const newImage = await combineImagesFromUrls(imageUrls);
       builtImages++;
-      this.imageCache.put(sessionId, newImage);
+      this.imageCache.put(cacheKey, newImage);
       imageMap[sessionId] = newImage;
     }
 
@@ -344,28 +363,34 @@ export class SessionManager {
     return imageMap;
   }
 
-  private async buildSessionImage(
+  private resolveSessionImageUrls(
     session: SessionData,
-    scenesMap: Map<string, Scene>
-  ): Promise<string | null> {
-    const sessionScenes = session.scenes
+    scenesMap: Map<string, Scene>,
+    playlistsMap?: Map<string, Playlist>
+  ): string[] {
+    return [...session.scenes]
+      .sort(orderSceneRefFn)
       .map((ref) => scenesMap.get(ref.sceneId))
-      .filter((s) => s !== undefined);
-    if (sessionScenes.length === 0) {
-      return null;
-    }
-    const imageUrls = sessionScenes
-      .map((scene) => scene?.imageUrl)
-      .filter((url) => url !== undefined);
-    if (!imageUrls.length) {
-      return null;
-    }
-
-    return await combineImagesFromUrls(imageUrls);
+      .filter((scene): scene is Scene => scene !== undefined)
+      .map(
+        (scene) =>
+          scene.imageUrl ||
+          (scene.playlistId
+            ? playlistsMap?.get(scene.playlistId)?.imageUrl
+            : undefined)
+      )
+      .filter((url): url is string => !!url);
   }
 
   private static SearchFn(item: SessionData, filter: string): boolean {
-    return item.name.toLowerCase().includes(filter.toLowerCase());
+    if (!filter) {
+      return true;
+    }
+    const filterLower = filter.toLowerCase();
+    return (
+      item.name.toLowerCase().includes(filterLower) ||
+      (item.description?.toLowerCase().includes(filterLower) ?? false)
+    );
   }
 
   private static SortFn(

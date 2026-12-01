@@ -26,3 +26,5 @@ Obviously the project is WIP, so there is just a list of small missing features 
 - [ ] Show "Play next" song in Queue popup
 - [ ] Clicking on effect didn't work
 - [ ] Drag-and-dropping Image into Create Playlist modal does not save the Image on the playlist
+- [ ] Deleting playing track should stop the track, clear it from the player and also from the queue
+- [ ] Deleting playing sound effect should stop it

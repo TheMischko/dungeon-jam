@@ -25,6 +25,8 @@ import {
   OrderableEntityType,
 } from '@shared/models/display-order.model';
 import { withAppError } from '../utils/ipc-handler';
+import { DatabaseWrapper } from '../database/database';
+import { Scene } from '@shared/models/scene.model';
 
 export class SoundEffectManager {
   private static instance: SoundEffectManager;
@@ -199,7 +201,38 @@ export class SoundEffectManager {
       OrderableEntityType.SoundEffect,
       SoundEffectContextType.Landing
     );
-    return await this.database.deleteOne('id', id);
+    const deleted = await this.database.deleteOne('id', id);
+
+    const database = await DatabaseWrapper.getInstance();
+    const scenes = database.readTable<Scene[]>('scenes');
+    if (
+      scenes?.some(
+        (scene) =>
+          scene.ambience?.some((a) => a.soundEffectId === id) ||
+          scene.stingers?.some((s) => s.soundEffectId === id)
+      )
+    ) {
+      const updatedScenes = scenes.map((scene) => {
+        const hasAmbience = scene.ambience?.some((a) => a.soundEffectId === id);
+        const hasStinger = scene.stingers?.some((s) => s.soundEffectId === id);
+        if (!hasAmbience && !hasStinger) {
+          return scene;
+        }
+        return {
+          ...scene,
+          ambience: (scene.ambience ?? []).filter(
+            (a) => a.soundEffectId !== id
+          ),
+          stingers: (scene.stingers ?? []).filter(
+            (s) => s.soundEffectId !== id
+          ),
+          dateUpdated: new Date(),
+        };
+      });
+      await database.updateTable('scenes', updatedScenes);
+    }
+
+    return deleted;
   }
 
   private async changeSoundEffectOrder(
@@ -271,20 +304,21 @@ export class SoundEffectManager {
     sfx: SoundEffect,
     filter: string
   ): Promise<boolean> => {
-    if (sfx.name.toLowerCase().includes(filter.toLowerCase())) {
+    if (!filter) {
+      return true;
+    }
+    const filterLower = filter.toLowerCase();
+    if (sfx.name.toLowerCase().includes(filterLower)) {
       return true;
     }
     if (!sfx.tags?.length) {
       return false;
     }
     const tagsManager = await TagsManager.getInstance();
-    const matchingTags = await tagsManager.getSubset('title', [filter], {
-      match: GetSomeMatch.STARTS_WITH,
+    const tags = await tagsManager.getSubset('id', sfx.tags, {
+      match: GetSomeMatch.EXACT,
     });
-    if (!matchingTags.length) {
-      return false;
-    }
-    return matchingTags.some((tag) => sfx.tags!.includes(tag.id));
+    return tags.some((tag) => tag.title.toLowerCase().includes(filterLower));
   };
 
   private async changeRelativeOrder(

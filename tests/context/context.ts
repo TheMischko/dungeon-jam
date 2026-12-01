@@ -5,6 +5,7 @@ export class TestContext {
   public electronApp!: ElectronApplication;
   public windows!: AppWindows;
   public uploadedTracks: AudioTrack[] = [];
+  public storedImagePaths: Record<string, string> = {};
 }
 
 export type AppWindows = {

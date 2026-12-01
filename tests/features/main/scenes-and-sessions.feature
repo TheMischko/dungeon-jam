@@ -43,3 +43,23 @@ Feature: Scene playlist assignment, artwork fallback, and Scene & Session orderi
     Then the scenes should appear in order "Scene Beta, Scene Alpha"
     When the user clicks on "Sessions" in navigation menu
     Then the sessions should appear in order "Session Two, Session One"
+
+  @sessions @search @scenes
+  Scenario: User can search sessions by description and session cards inherit playlist artwork collage
+    Given a session "Chapter One" with description "Ambush in the Whispering Woods" and scene "Cozy Hearth" using playlist "Tavern Night" with image "blue-bg.jpg" is prepared
+    And there is a session prepared called "Chapter Two"
+    When the user clicks on "Sessions" in navigation menu
+    Then the session card "Chapter One" should display a generated collage image
+    When the user searches "whispering" on the sessions page
+    Then the sessions should appear in order "Chapter One"
+
+  @scenes @sessions @images
+  Scenario: Deleting a scene removes its managed image file from disk and clears session references
+    Given a scene "Image Cleanup Scene" with image fixture "green-bg.jpg" assigned to session "Campaign Ep 1" is prepared
+    Then the stored image file for "Image Cleanup Scene" should exist on disk
+    When the user clicks on "Scenes" in navigation menu
+    And the user opens the scene detail for "Image Cleanup Scene"
+    And the user deletes the current scene from scene detail
+    Then the stored image file for "Image Cleanup Scene" should be deleted from disk
+    When the user clicks on "Sessions" in navigation menu
+    Then the user opens the session detail for "Campaign Ep 1" and verifies no scenes remain

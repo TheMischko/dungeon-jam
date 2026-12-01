@@ -30,6 +30,8 @@ import { ErrorCode } from '@shared/models/error.model';
 import { withAppError } from '../utils/ipc-handler';
 import { EntitySyncManager } from './entity-sync.manager';
 import { SyncEntityType } from '@shared/models/entity-sync.model';
+import { TagsManager } from './tags.manager';
+import { Scene } from '@shared/models/scene.model';
 
 export class PlaylistManager {
   private static _instance: PlaylistManager;
@@ -427,6 +429,17 @@ export class PlaylistManager {
       );
     }
     await this.playlistProvider.deleteOne('id', playlistId);
+
+    const scenes = this.database.readTable<Scene[]>('scenes');
+    if (scenes?.some((scene) => scene.playlistId === playlistId)) {
+      const updatedScenes = scenes.map((scene) =>
+        scene.playlistId === playlistId
+          ? { ...scene, playlistId: null, dateUpdated: new Date() }
+          : scene
+      );
+      await this.database.updateTable('scenes', updatedScenes);
+    }
+
     this.emitSyncEvent('updated', undefined, ipcEvent?.processId);
   }
 
@@ -524,7 +537,10 @@ export class PlaylistManager {
       description: data?.description,
       order,
       imageUrl: data?.imageUrl,
-      tags: data?.tags.map((t) => t.id) ?? [],
+      tags:
+        data?.tags
+          ?.map((t) => (typeof t === 'string' ? t : t?.id))
+          .filter((id): id is string => !!id) ?? [],
       dateCreated: date,
       dateUpdated: date,
       trackIds: [],
@@ -708,20 +724,42 @@ export class PlaylistManager {
     return 0;
   }
 
-  private static searchPlaylists(playlist: Playlist, filter?: string): boolean {
+  private static async searchPlaylists(
+    playlist: Playlist,
+    filter?: string
+  ): Promise<boolean> {
     if (!filter) {
       return true;
     }
     const filterLower = filter.toLowerCase();
-    // Check if filter matches playlist name
-    if (playlist.name.toLowerCase().includes(filterLower)) {
+    if (playlist.name && playlist.name.toLowerCase().includes(filterLower)) {
       return true;
     }
-    // Check if filter matches any tag
-    return playlist.tags.some((tag) => tag.toLowerCase().includes(filterLower));
+    if (
+      playlist.description &&
+      playlist.description.toLowerCase().includes(filterLower)
+    ) {
+      return true;
+    }
+    if (playlist.tags?.length) {
+      const tags = await (
+        await TagsManager.getInstance()
+      ).getSubset('id', playlist.tags, {
+        match: GetSomeMatch.EXACT,
+      });
+      for (const tag of tags) {
+        if (tag.title.toLowerCase().includes(filterLower)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
-  public static filterPlaylists(playlist: Playlist, filter?: string): boolean {
+  public static async filterPlaylists(
+    playlist: Playlist,
+    filter?: string
+  ): Promise<boolean> {
     return PlaylistManager.searchPlaylists(playlist, filter);
   }
 

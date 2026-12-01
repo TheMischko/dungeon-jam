@@ -50,7 +50,7 @@ export class SceneDetailSmartComponent implements OnInit {
   }
 
   ngOnInit() {
-    if (!this.scenesStore.entities().length && !this.scenesStore.loading()) {
+    if (!this.scenesStore.loading()) {
       this.scenesStore.loadAll({});
     }
   }

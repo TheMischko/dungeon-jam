@@ -74,7 +74,7 @@ export class ImageManager {
 
   public async deleteImage(imagePath: string): Promise<void> {
     const normalizedPath = path.normalize(imagePath);
-    if (!ImageManager.imageStorageFolder.includes(normalizedPath)) {
+    if (!normalizedPath.startsWith(ImageManager.imageStorageFolder + path.sep)) {
       this.logger.logWarning(
         'Image is not part of image storage folder, skipping deletion: ' +
           normalizedPath
@@ -82,9 +82,10 @@ export class ImageManager {
       return;
     }
     return new Promise<void>((resolve, reject) => {
-      fs.rm(normalizedPath, (err) => {
+      fs.rm(normalizedPath, { force: true }, (err) => {
         if (err) {
           reject(err);
+          return;
         }
         resolve();
       });
