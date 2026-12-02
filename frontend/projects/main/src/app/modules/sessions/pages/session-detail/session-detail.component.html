@@ -3,6 +3,9 @@
 } @else {
   <div class="header">
     <div class="header-info">
+      <div class="header-back-link">
+        <app-return-back-button [noHistoryNavigation]="noHistoryNavigation" />
+      </div>
       <h1 class="title">{{ session()?.name }}</h1>
       @if (session()?.description) {
         <p class="description">{{ session()?.description }}</p>
@@ -24,15 +27,22 @@
   </div>
 
   <div class="scenes-wrapper">
-    @for (sceneRef of session()?.scenes ?? []; track sceneRef.sceneId) {
-      @if (scenesMap()[sceneRef.sceneId]; as scene) {
-        <app-scene-console-smart
-          class="scene-console"
-          [scene]="scene"
-          [viewMode]="true"
-          [initContentHidden]="isSceneContentHidden(scene)"
-          [sessionId]="session()?.id"
-        ></app-scene-console-smart>
+    @if ((session()?.scenes?.length ?? 0) === 0) {
+      <p class="empty-scenes-message">
+        No scenes assigned to this session yet. Click 'Edit scenes' to add
+        some.
+      </p>
+    } @else {
+      @for (sceneRef of session()?.scenes ?? []; track sceneRef.sceneId) {
+        @if (scenesMap()[sceneRef.sceneId]; as scene) {
+          <app-scene-console-smart
+            class="scene-console"
+            [scene]="scene"
+            [viewMode]="true"
+            [initContentHidden]="isSceneContentHidden(scene)"
+            [sessionId]="session()?.id"
+          ></app-scene-console-smart>
+        }
       }
     }
   </div>

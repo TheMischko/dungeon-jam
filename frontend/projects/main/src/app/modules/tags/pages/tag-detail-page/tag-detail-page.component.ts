@@ -18,6 +18,9 @@ import { ActionsMenuConfig } from '@general/components/display/actions-menu/acti
 import { Playlist } from '@shared/models/playlist.model';
 import { MatButton } from '@angular/material/button';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { ReturnBackButtonComponent } from '../../../../components/return-back-button/return-back-button.component';
+import { NoHistoryNavigation } from '../../../../components/return-back-button/return-back-button.types';
+import { RedirectPath } from '@shared/models/redirect.model';
 
 @Component({
   selector: 'app-tag-detail-page',
@@ -27,6 +30,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
     IconButtonComponent,
     MatButton,
     LucideDynamicIcon,
+    ReturnBackButtonComponent,
   ],
   templateUrl: './tag-detail-page.component.html',
   styleUrl: './tag-detail-page.component.scss',
@@ -34,6 +38,10 @@ import { LucideDynamicIcon } from '@lucide/angular';
   standalone: true,
 })
 export class TagDetailPageComponent {
+  readonly noHistoryNavigation: NoHistoryNavigation = {
+    redirect: { path: RedirectPath.TAGS },
+    text: 'Back to Tags',
+  };
   readonly tag = input<TagData | null>(null);
   readonly tracks = input<Track[]>([]);
   readonly loading = input<boolean>(false);

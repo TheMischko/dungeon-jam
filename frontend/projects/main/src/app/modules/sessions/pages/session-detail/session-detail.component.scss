@@ -21,6 +21,11 @@
   gap: 0.5rem;
 }
 
+.header-back-link {
+  @include typo.body1();
+  user-select: none;
+}
+
 .title {
   @include typo.page-title();
   margin: 0;
@@ -61,4 +66,11 @@
   padding: 0.5rem;
   border-radius: 8px;
   box-shadow: 0 0 5px 3px rgba(0, 0, 0, 0.25);
+}
+
+.empty-scenes-message {
+  @include typo.body1();
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+  padding: 1rem 0;
+  margin: 0;
 }
