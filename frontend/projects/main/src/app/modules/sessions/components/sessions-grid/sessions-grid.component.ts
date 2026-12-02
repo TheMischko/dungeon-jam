@@ -14,10 +14,17 @@ import {
   GridItemSizeConfig,
 } from '../../../../models/grid.model';
 import { GridControlsComponent } from '../../../../components/grid/grid-controls/grid-controls.component';
+import { LoaderComponent } from '@general/components/display/loader/loader.component';
 
 @Component({
   selector: 'app-sessions-grid',
-  imports: [GridItemComponent, GridControlsComponent, CdkDropList, CdkDrag],
+  imports: [
+    GridItemComponent,
+    GridControlsComponent,
+    CdkDropList,
+    CdkDrag,
+    LoaderComponent,
+  ],
   templateUrl: './sessions-grid.component.html',
   styleUrl: './sessions-grid.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +38,7 @@ export class SessionsGridComponent {
   readonly currentSizeIndex = input<number>(0);
   readonly imageMap = input<Record<string, string | null>>();
   readonly reorderingEnabled = input<boolean>(false);
+  readonly hasActiveSearchOrFilter = input<boolean>(false);
 
   readonly sessionClick = output<SessionData>();
   readonly sizeChange = output<number>();

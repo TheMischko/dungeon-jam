@@ -55,6 +55,20 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
+  width: 100%;
+  position: relative;
+}
+
+.grid-loader {
+  margin: 2rem auto;
+}
+
+.empty-grid-message {
+  width: 100%;
+  text-align: center;
+  padding: 2rem 1rem;
+  margin: 0;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
 }
 
 .is-playing-overlay {
