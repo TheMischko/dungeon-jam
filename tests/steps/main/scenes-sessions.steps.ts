@@ -1,9 +1,13 @@
-import { binding, then, when } from 'cucumber-tsflow';
+import { binding, given, then, when } from 'cucumber-tsflow';
 import { expect } from 'playwright/test';
+import path from 'node:path';
 import { TestContext } from '../../context/context';
 import { BaseSteps } from '../base.steps';
 import { ScenesSessionsPage } from '../../pages/main/scenes-sessions.page';
 import { ScenesSessionsSelectors } from '../../selectors/main/scenes-sessions.selectors';
+import { createPlaylist } from '../../apis/playlists.api';
+import { createScene } from '../../apis/scenes.api';
+import { createSession, updateSession } from '../../apis/sessions.api';
 
 @binding([TestContext])
 export class ScenesSessionsSteps extends BaseSteps {
@@ -157,5 +161,103 @@ export class ScenesSessionsSteps extends BaseSteps {
     await expect
       .poll(async () => await this.page.getSessionTitles(), { timeout: 10000 })
       .toEqual(expected);
+  }
+
+  @given(
+    'a session {string} with description {string} and scene {string} using playlist {string} with image {string} is prepared'
+  )
+  async prepareSessionWithPlaylistArtworkFallback(
+    sessionName: string,
+    description: string,
+    sceneName: string,
+    playlistName: string,
+    imageFixture: string
+  ): Promise<void> {
+    const imagePath = path.join(
+      __dirname,
+      `../../fixtures/images/${imageFixture}`
+    );
+    const playlist = await createPlaylist(this.page.page, {
+      name: playlistName,
+      imageUrl: imagePath,
+      tags: [],
+    });
+    const scene = await createScene(this.page.page, {
+      name: sceneName,
+      playlistId: playlist.id,
+      tags: [],
+    });
+    const session = await createSession(this.page.page, {
+      name: sessionName,
+      description,
+    });
+    await updateSession(this.page.page, {
+      id: session.id,
+      scenesAdded: [{ sceneId: scene.id, order: 0 }],
+    });
+  }
+
+  @given(
+    'a scene {string} with image fixture {string} assigned to session {string} is prepared'
+  )
+  async prepareSceneWithImageAssignedToSession(
+    sceneName: string,
+    imageFixture: string,
+    sessionName: string
+  ): Promise<void> {
+    const fixturePath = path.join(
+      __dirname,
+      `../../fixtures/images/${imageFixture}`
+    );
+    const scene = await createScene(this.page.page, {
+      name: sceneName,
+      imageUrl: fixturePath,
+      tags: [],
+    });
+    expect(scene.imageUrl).toBeTruthy();
+    expect(scene.imageUrl).not.toBe(fixturePath);
+    this.context.storedImagePaths[sceneName] = scene.imageUrl!;
+
+    const session = await createSession(this.page.page, {
+      name: sessionName,
+    });
+    await updateSession(this.page.page, {
+      id: session.id,
+      scenesAdded: [{ sceneId: scene.id, order: 0 }],
+    });
+  }
+
+  @when('the user searches {string} on the sessions page')
+  async searchSessions(query: string): Promise<void> {
+    await this.page.searchSessions(query);
+  }
+
+  @then('the session card {string} should display a generated collage image')
+  async assertSessionCardHasCollage(sessionName: string): Promise<void> {
+    const img = this.page.getSessionCardImage(sessionName);
+    await expect(img).toBeVisible({ timeout: 10000 });
+    await expect(img).toHaveAttribute('src', /^data:image\//);
+  }
+
+  @then('the scene console should have no assigned ambience or stingers')
+  async assertSceneHasNoSoundEffects(): Promise<void> {
+    await expect(this.page.getSceneEmptySections()).toHaveCount(2, {
+      timeout: 10000,
+    });
+  }
+
+  @when('the user deletes the current scene from scene detail')
+  async deleteCurrentScene(): Promise<void> {
+    await this.page.deleteCurrentScene();
+  }
+
+  @when(
+    'the user opens the session detail for {string} and verifies no scenes remain'
+  )
+  async openSessionAndVerifyEmptyScenes(sessionName: string): Promise<void> {
+    await this.page.openSessionDetail(sessionName);
+    await expect(this.page.getSessionSceneConsoles()).toHaveCount(0, {
+      timeout: 10000,
+    });
   }
 }

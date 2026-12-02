@@ -48,4 +48,15 @@ export class ScenesSessionsSelectors {
     'app-sessions-grid .sessions-grid app-grid-item .properties .title';
   static readonly SESSION_DRAG_ITEM = (title: string) =>
     `app-sessions-grid .sessions-grid app-grid-item:has-text("${title}")`;
+
+  static readonly SESSIONS_SEARCH_INPUT =
+    'app-sessions-landing lib-search-bar input';
+  static readonly SESSION_CARD_IMAGE = (title: string) =>
+    `app-sessions-grid .sessions-grid app-grid-item:has-text("${title}") .image-wrapper img`;
+  static readonly SESSION_DETAIL_SCENE_CONSOLES =
+    'app-session-detail app-scene-console';
+  static readonly SCENE_DELETE_BUTTON =
+    'app-scene-console button:has-text("Delete scene")';
+  static readonly SCENE_AMBIENCE_EMPTY =
+    'app-scene-console app-add-sound-effects-section';
 }
