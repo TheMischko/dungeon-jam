@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   inject,
   OnInit,
   ChangeDetectionStrategy,
@@ -10,7 +11,8 @@ import { SidebarItem } from '../../models/sidebar.model';
 import { SidebarItemComponent } from './sidebar-item/sidebar-item.component';
 import { RedirectService } from '@general';
 import { PlaylistStore } from '@general/stores/playlist.store';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { PlaylistApiService } from '@general/services/playlist-api.service';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { StreamSettingsComponent } from '../stream-settings/stream-settings.component';
 
@@ -22,7 +24,9 @@ import { StreamSettingsComponent } from '../stream-settings/stream-settings.comp
   styleUrl: './sidebar.component.scss',
 })
 export class SidebarComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   private readonly redirectService = inject(RedirectService);
+  private readonly playlistApiService = inject(PlaylistApiService);
   readonly playlistStore = inject(PlaylistStore);
 
   readonly playlists = computed(() => {
@@ -42,9 +46,31 @@ export class SidebarComponent implements OnInit {
     { initialValue: null }
   );
 
+  readonly activeRootPlaylistId = computed<string | null>(() => {
+    const activeRequest = this.activePath();
+    if (activeRequest?.path !== RedirectPath.PLAYLISTS) {
+      return null;
+    }
+    const playlistId = activeRequest.params?.['playlistId'];
+    if (!playlistId) {
+      return null;
+    }
+    const entityMap = this.playlistStore.entityMap();
+    const visited = new Set<string>();
+    let current = entityMap[playlistId];
+    let currentId: string = playlistId;
+    while (current?.ownershipId && !visited.has(currentId)) {
+      visited.add(currentId);
+      currentId = current.ownershipId;
+      current = entityMap[currentId];
+    }
+    return currentId;
+  });
+
   readonly items = computed<SidebarItem[]>(() => {
     const activeRequest = this.activePath();
     const activePath = activeRequest?.path ?? RedirectPath.HOME;
+    const activeRootPlaylistId = this.activeRootPlaylistId();
     return [
       {
         title: 'Home',
@@ -68,7 +94,7 @@ export class SidebarComponent implements OnInit {
           },
           active:
             activePath === RedirectPath.PLAYLISTS &&
-            activeRequest?.params?.['playlistId'] === playlist.id,
+            activeRootPlaylistId === playlist.id,
         })),
       },
       {
@@ -109,6 +135,13 @@ export class SidebarComponent implements OnInit {
   });
 
   ngOnInit() {
+    this.playlistApiService
+      .onPlaylistsChanged()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.playlistStore.load({});
+      });
+
     setTimeout(() => {
       this.playlistStore.load({});
     }, 250);

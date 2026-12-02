@@ -32,6 +32,7 @@ import { EntitySyncManager } from './entity-sync.manager';
 import { SyncEntityType } from '@shared/models/entity-sync.model';
 import { TagsManager } from './tags.manager';
 import { Scene } from '@shared/models/scene.model';
+import { ViewManager } from './view.manager';
 
 export class PlaylistManager {
   private static _instance: PlaylistManager;
@@ -202,6 +203,7 @@ export class PlaylistManager {
           ipcEvent?.processId
         );
       }
+      this.notifyPlaylistsChanged();
 
       return createdPlaylist;
     } catch (e) {
@@ -350,6 +352,7 @@ export class PlaylistManager {
           ipcEvent?.processId
         );
       }
+      this.notifyPlaylistsChanged();
       return finalizedPlaylist;
     } catch (e) {
       if (playlist.imageUrl && imageUrl !== playlist.imageUrl) {
@@ -441,6 +444,7 @@ export class PlaylistManager {
     }
 
     this.emitSyncEvent('updated', undefined, ipcEvent?.processId);
+    this.notifyPlaylistsChanged();
   }
 
   async removeTracksFromPlaylists(trackIds: string[]): Promise<number> {
@@ -497,13 +501,14 @@ export class PlaylistManager {
   }
 
   async changePlaylistOrder(query: PlaylistReorderQuery): Promise<void> {
-    return await this.displayOrderManager.setDisplayOrder(
+    await this.displayOrderManager.setDisplayOrder(
       query.playlistId,
       query.newOrder,
       OrderableEntityType.Playlist,
       query.contextType,
       query.contextId
     );
+    this.notifyPlaylistsChanged();
   }
 
   async changePlaylistRelativeOrder(
@@ -521,6 +526,7 @@ export class PlaylistManager {
     );
 
     this.emitSyncEvent('reordered', query.contextId, ipcEvent.processId);
+    this.notifyPlaylistsChanged();
 
     return newOrderMap;
   }
@@ -849,6 +855,14 @@ export class PlaylistManager {
         parentId
       );
     }
+  }
+
+  private notifyPlaylistsChanged(): void {
+    ViewManager.getInstance()
+      .then((vm) => vm.broadcast(PlaylistChannel.PLAYLISTS_CHANGED))
+      .catch(() => {
+        // ViewManager may not be initialized in unit tests
+      });
   }
 
   private emitSyncEvent(

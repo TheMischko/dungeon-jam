@@ -48,6 +48,7 @@ export enum PlaylistChannel {
   CHANGE_ORDER = 'playlists/change-order',
   CHANGE_RELATIVE_ORDER = 'playlists/change-relative-order',
   DELETE = 'playlists/delete',
+  PLAYLISTS_CHANGED = 'playlists/changed',
 }
 
 export enum TagChannel {
