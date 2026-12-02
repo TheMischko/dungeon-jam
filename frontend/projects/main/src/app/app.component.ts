@@ -4,7 +4,13 @@ import {
   inject,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { NavigationStart, Router, RouterOutlet } from '@angular/router';
+import {
+  NavigationEnd,
+  NavigationStart,
+  Router,
+  RouterOutlet,
+} from '@angular/router';
+import { scrollPageUp } from '@general/utils/scroll-page-up';
 import { RoutingListenerService } from './services/routing-listener.service';
 import { MatDialogModule } from '@angular/material/dialog';
 import { PlayerSmartComponent } from './player/player-smart/player-smart.component';
@@ -68,6 +74,8 @@ export class AppComponent {
       .subscribe((event) => {
         if (event instanceof NavigationStart) {
           this.dialogService.closeAllDialogs();
+        } else if (event instanceof NavigationEnd) {
+          void scrollPageUp(0);
         }
       });
   }

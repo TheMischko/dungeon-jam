@@ -12,6 +12,7 @@ import { settingsRouteStrings } from '../modules/settings/settings-route-strings
 import { soundEffectsRouteStrings } from '../modules/sound-effects/sound-effects-route-strings';
 import { scenesRouteStrings } from '../modules/scenes/scenes-route-strings';
 import { sessionsRouteStrings } from '../modules/sessions/sessions-route-strings';
+import { tagRouteStrings } from '../modules/tags/tag-route-strings';
 
 @Injectable({
   providedIn: 'root',
@@ -81,6 +82,15 @@ export class RoutingListenerService {
 
         // Tags
         case RedirectPath.TAGS:
+          const tagId: string | undefined = redirect.params?.['tagId'];
+          if (tagId) {
+            await this.router.navigate([
+              routesStrings.tags,
+              tagRouteStrings.detail,
+              tagId,
+            ]);
+            break;
+          }
           await this.router.navigate([routesStrings.tags]);
           break;
 
