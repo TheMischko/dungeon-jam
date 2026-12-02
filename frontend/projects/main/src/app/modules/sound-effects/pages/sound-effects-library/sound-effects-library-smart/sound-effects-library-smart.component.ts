@@ -79,6 +79,12 @@ export class SoundEffectsLibrarySmartComponent {
     sortBy: 'name',
     sortDirection: SortDirection.ASC,
   });
+  readonly hasActiveSearchOrFilter = computed(() =>
+    Boolean(this.currentQueryOptions().search?.trim())
+  );
+  readonly effectiveReorderingEnabled = computed(
+    () => !this.hasActiveSearchOrFilter()
+  );
   readonly loading = this.soundEffectStore.loading;
   readonly paginationConfig = computed<PaginationConfig>(() => ({
     pageSizeOptions: DEFAULT_PAGINATION_PAGES,

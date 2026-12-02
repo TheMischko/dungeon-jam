@@ -69,6 +69,12 @@ export class ScenesGridSmartComponent implements OnInit {
   readonly imageMap = signal<Record<string, string | null>>({});
   readonly tagMap = this.tagsStore.entityMap;
   readonly searchFilter = signal<string>('');
+  readonly hasActiveSearchOrFilter = computed(() =>
+    Boolean(this.searchFilter().trim())
+  );
+  readonly effectiveReorderingEnabled = computed(
+    () => this.reorderingEnabled() && !this.hasActiveSearchOrFilter()
+  );
   readonly currentSizeIndex = signal<number>(0);
   readonly currentQuery = computed<QueryOptions>(() => {
     return {
