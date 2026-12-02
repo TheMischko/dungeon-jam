@@ -52,6 +52,14 @@ export class ScenesSessionsSteps extends BaseSteps {
     await expect(img).toHaveAttribute('src', /^data:image\//);
   }
 
+  @given('a scene {string} exists')
+  async createSimpleScene(sceneName: string): Promise<void> {
+    await createScene(this.page.page, {
+      name: sceneName,
+      tags: [],
+    });
+  }
+
   @when('the user opens the scene detail for {string}')
   async openSceneDetail(sceneName: string): Promise<void> {
     await this.page.openSceneDetail(sceneName);

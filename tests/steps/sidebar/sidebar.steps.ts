@@ -1,6 +1,6 @@
 import { SidebarNavigationPage } from '../../pages/sidebar/sidebar-navigation.page';
 import { BaseSteps } from '../base.steps';
-import { binding, when } from 'cucumber-tsflow';
+import { binding, then, when } from 'cucumber-tsflow';
 import { TestContext } from '../../context/context';
 
 @binding([TestContext])
@@ -16,6 +16,17 @@ export class SidebarSteps extends BaseSteps {
   async clickOnMenu(menuText: string): Promise<void> {
     await this.sidebarNavigationPage.clickOnItem(menuText);
     await this.waitForNavigationTimeout();
+  }
+
+  @then('the sidebar should list {string} under {string}')
+  async sidebarListsChildUnderParent(
+    childTitle: string,
+    parentTitle: string
+  ): Promise<void> {
+    await this.sidebarNavigationPage.expectChildItemVisible(
+      parentTitle,
+      childTitle
+    );
   }
 
   private async waitForNavigationTimeout(): Promise<void> {

@@ -1,6 +1,7 @@
 import { SidebarSelectors } from '../../selectors/sidebar/sidebar.selectors';
 import { BaseSidebarPage } from '../_base/base-sidebar.page';
 import { TestContext } from '../../context/context';
+import { expect } from 'playwright/test';
 
 export class SidebarNavigationPage extends BaseSidebarPage {
   constructor(protected context: TestContext) {
@@ -31,5 +32,22 @@ export class SidebarNavigationPage extends BaseSidebarPage {
         y: 15,
       },
     });
+  }
+
+  async expectChildItemVisible(
+    parentTitle: string,
+    childTitle: string
+  ): Promise<void> {
+    const parentToggle = this.page
+      .locator('app-sidebar-item', { hasText: parentTitle })
+      .locator('.toggle-button')
+      .first();
+    const childItem = this.page
+      .locator('app-sidebar-item .child-item', { hasText: childTitle })
+      .first();
+    if (!(await childItem.isVisible())) {
+      await parentToggle.click();
+    }
+    await expect(childItem).toBeVisible();
   }
 }

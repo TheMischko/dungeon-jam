@@ -1,4 +1,4 @@
-import { binding, then } from 'cucumber-tsflow';
+import { binding, then, when } from 'cucumber-tsflow';
 import * as fs from 'node:fs';
 import { TestContext } from '../../context/context';
 import { BaseSteps } from '../base.steps';
@@ -12,6 +12,15 @@ export class MainSteps extends BaseSteps {
   constructor(protected context: TestContext) {
     super(context);
     this.page = new BaseMainPage(context);
+  }
+
+  @when('the user clicks the back link {string}')
+  async clickBackLink(linkText: string): Promise<void> {
+    const link = this.page.page
+      .locator('.header-back-link a', { hasText: linkText })
+      .first();
+    await expect(link).toBeVisible();
+    await link.click();
   }
 
   @then('the page title should be {string}')

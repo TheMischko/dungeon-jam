@@ -44,4 +44,25 @@ describe('ScenesGridComponent', () => {
 
     expect(emittedEvent).toBe(dropEvent);
   });
+
+  it('renders empty and no-match messages without hiding grid controls', () => {
+    fixture.componentRef.setInput('loading', false);
+    fixture.componentRef.setInput('scenes', []);
+    fixture.componentRef.setInput('hasActiveSearchOrFilter', false);
+    fixture.detectChanges();
+
+    const controls = fixture.nativeElement.querySelector('app-grid-controls');
+    expect(controls).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('.empty-grid-message')?.textContent
+    ).toContain('No scenes yet.');
+
+    fixture.componentRef.setInput('hasActiveSearchOrFilter', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('app-grid-controls')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('.empty-grid-message')?.textContent
+    ).toContain('No scenes match your search.');
+  });
 });
