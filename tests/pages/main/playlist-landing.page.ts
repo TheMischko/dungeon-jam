@@ -28,5 +28,30 @@ export class PlaylistLandingPage extends BaseMainPage {
     await playBtn.waitFor({ state: 'visible' });
     await playBtn.click();
   }
+
+  async search(query: string): Promise<void> {
+    await this.searchInInput(PlaylistLandingSelectors.SEARCH_INPUT, query);
+  }
+
+  async getPlaylistCardTitles(): Promise<string[]> {
+    const titles = await this.page
+      .locator(PlaylistLandingSelectors.CARD_TITLES)
+      .allInnerTexts();
+    return titles.map((t) => t.trim());
+  }
+
+  async openAndDeletePlaylist(playlistName: string): Promise<void> {
+    const card = this.getPlaylistCard(playlistName);
+    await card.waitFor({ state: 'visible' });
+    await card.click();
+
+    const deleteBtn = this.page
+      .locator(PlaylistLandingSelectors.DETAIL_DELETE_BUTTON)
+      .first();
+    await deleteBtn.waitFor({ state: 'visible' });
+    await deleteBtn.click();
+
+    await this.confirmDialog();
+  }
 }
 

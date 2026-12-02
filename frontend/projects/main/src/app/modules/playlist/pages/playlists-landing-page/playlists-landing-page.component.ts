@@ -53,7 +53,7 @@ export class PlaylistsLandingPageComponent {
             map((tags) => {
               return {
                 ...result,
-                tags: [...tagsReady, ...tags.map((t) => t.id)],
+                tags: [...tagsReady, ...tags],
               } as PlaylistInsertQuery;
             })
           );

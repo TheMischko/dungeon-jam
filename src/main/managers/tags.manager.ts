@@ -112,10 +112,34 @@ export class TagsManager {
   }
 
   /**
-   * Deletes a tag by its ID
+   * Deletes a tag by its ID and removes references from tagged entities
    * @param tagId
    */
   public async delete(tagId: string): Promise<void> {
+    const database = await DatabaseWrapper.getInstance();
+    for (const [table, column] of Object.entries(tagUsedInTableColumnMap)) {
+      const records = database.readTable<Record<string, any>[]>(
+        table as DatabaseTable,
+      );
+      if (!records?.length) {
+        continue;
+      }
+      let changed = false;
+      const updatedRecords = records.map((item) => {
+        const tags = item[column] as string[] | undefined;
+        if (!tags?.includes(tagId)) {
+          return item;
+        }
+        changed = true;
+        return {
+          ...item,
+          [column]: tags.filter((id) => id !== tagId),
+        };
+      });
+      if (changed) {
+        await database.updateTable(table as DatabaseTable, updatedRecords);
+      }
+    }
     await this.tagDatabase.deleteOne('id', tagId);
   }
 
@@ -249,7 +273,11 @@ export class TagsManager {
     item: TagData,
     filter: string,
   ) => {
-    return item.title.includes(filter) || item.id.includes(filter);
+    const filterLower = filter.toLowerCase();
+    return (
+      item.title.toLowerCase().includes(filterLower) ||
+      item.id.toLowerCase().includes(filterLower)
+    );
   };
 }
 

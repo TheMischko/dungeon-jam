@@ -22,10 +22,15 @@ import { EntitySyncManager } from './entity-sync.manager';
 import { DisplayOrderManager } from './display-order.manager';
 import { mockIpcMainEvent } from '../testing/mocks/mock-ipc-event.data';
 import { PlaylistHelper } from '../utils/playlist-helper';
+import { TagsManager } from './tags.manager';
+import { mockTagData } from '../testing/mocks/mock-tag';
 
 vi.mock('electron', () => mockElectron);
 vi.mock('./../database/database', () => mockDatabase);
 vi.mock('../database/database-provider-creator');
+vi.mock('./tags.manager', () => ({
+  TagsManager: { getInstance: vi.fn() },
+}));
 vi.mock('./entity-sync.manager', () => ({
   EntitySyncManager: { getInstance: vi.fn() },
 }));
@@ -508,6 +513,27 @@ describe('PlaylistManager', () => {
         'mid-1'
       );
     });
+
+    it('clears playlistId on referencing scenes when playlist is deleted', async () => {
+      const playlist = mockPlaylist({ id: 'playlist-del' });
+      mockPlaylistProvider.getBy.mockResolvedValue(playlist);
+      mockPlaylistProvider.getAll.mockResolvedValue([playlist]);
+
+      const scenes = [
+        { id: 'scene-1', name: 'Tavern', playlistId: 'playlist-del' },
+        { id: 'scene-2', name: 'Forest', playlistId: 'playlist-other' },
+      ];
+      mockDatabaseInstance.readTable.mockImplementation((table: string) =>
+        table === 'scenes' ? scenes : []
+      );
+
+      await playlistManager.delete('playlist-del');
+
+      expect(mockDatabaseInstance.updateTable).toHaveBeenCalledWith('scenes', [
+        expect.objectContaining({ id: 'scene-1', playlistId: null }),
+        expect.objectContaining({ id: 'scene-2', playlistId: 'playlist-other' }),
+      ]);
+    });
   });
 
   describe('cycles and reparenting DisplayOrder', () => {
@@ -801,22 +827,40 @@ describe('PlaylistManager', () => {
   });
 
   describe('filterPlaylists', () => {
-    it('should return true when no filter provided', () => {
+    it('should return true when no filter provided', async () => {
       const playlist = mockPlaylist();
-      expect(PlaylistManager['filterPlaylists'](playlist)).toBe(true);
-    });
-
-    it('should filter by playlist name and tags case-insensitively', () => {
-      const playlist = mockPlaylist({
-        name: 'My Favorites',
-        tags: ['ROCK', 'ENERGY'],
-      });
-
-      expect(PlaylistManager['filterPlaylists'](playlist, 'favorites')).toBe(
+      await expect(PlaylistManager.filterPlaylists(playlist)).resolves.toBe(
         true,
       );
-      expect(PlaylistManager['filterPlaylists'](playlist, 'rock')).toBe(true);
-      expect(PlaylistManager['filterPlaylists'](playlist, 'jazz')).toBe(false);
+    });
+
+    it('should filter by playlist name, description, and resolved tag title case-insensitively', async () => {
+      const rockTag = mockTagData({ id: 'uuid-tag-1', title: 'Symphonic Rock' });
+      vi.mocked(TagsManager.getInstance).mockResolvedValue({
+        getSubset: vi.fn().mockResolvedValue([rockTag]),
+      } as unknown as TagsManager);
+
+      const playlist = mockPlaylist({
+        name: 'My Favorites',
+        description: 'Spooky tavern background music',
+        tags: [rockTag.id],
+      });
+
+      await expect(
+        PlaylistManager.filterPlaylists(playlist, 'favorites'),
+      ).resolves.toBe(true);
+      await expect(
+        PlaylistManager.filterPlaylists(playlist, 'TAVERN'),
+      ).resolves.toBe(true);
+      await expect(
+        PlaylistManager.filterPlaylists(playlist, 'symphonic'),
+      ).resolves.toBe(true);
+      await expect(
+        PlaylistManager.filterPlaylists(playlist, 'uuid-tag-1'),
+      ).resolves.toBe(false);
+      await expect(
+        PlaylistManager.filterPlaylists(playlist, 'jazz'),
+      ).resolves.toBe(false);
     });
   });
 

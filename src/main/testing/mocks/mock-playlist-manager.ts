@@ -10,5 +10,6 @@ export const mockPlaylistManager = {
 
 export const mockPlaylistManagerInstance = {
   getById: vi.fn(),
-  getAll: vi.fn()
+  getAll: vi.fn(),
+  removeTracksFromPlaylists: vi.fn().mockResolvedValue(0),
 };
