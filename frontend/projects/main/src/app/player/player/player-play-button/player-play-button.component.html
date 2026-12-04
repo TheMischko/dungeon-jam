@@ -1,0 +1,19 @@
+<button
+  mat-button
+  [disabled]="disabled()"
+  [ngClass]="buttonClass()"
+  [style.--stop-fill-height]="stopFillHeight()"
+  [attr.aria-label]="ariaLabel()"
+  (click)="buttonClicked($event)"
+  (pointerdown)="startStopHold()"
+  (pointerup)="releaseStopHold($event)"
+  (pointerleave)="cancelStopHoldOnLeave()"
+  (pointercancel)="cancelStopHoldOnLeave()"
+>
+  <svg
+    class="button-icon"
+    [size]="iconSize()"
+    [lucideIcon]="currentIcon()"
+    [ngClass]="iconClass()"
+  ></svg>
+</button>

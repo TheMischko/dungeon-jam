@@ -17,6 +17,7 @@ import { MatButton } from '@angular/material/button';
 import { TokenBoxComponent } from '../../components/token-box/token-box.component';
 import { StoredTransitionSettings } from '@shared/models/track.model';
 import { PlaybackTransitionSectionComponent } from '../../components/playback-transition-section/playback-transition-section.component';
+import { PlayerPlayButtonComponent } from '../../../../player/player/player-play-button/player-play-button.component';
 
 @Component({
   selector: 'app-general-settings-page',
@@ -25,6 +26,7 @@ import { PlaybackTransitionSectionComponent } from '../../components/playback-tr
     MatButton,
     TokenBoxComponent,
     PlaybackTransitionSectionComponent,
+    PlayerPlayButtonComponent,
   ],
   templateUrl: './general-settings-page.component.html',
   styleUrl: './general-settings-page.component.scss',

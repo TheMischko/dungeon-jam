@@ -1,5 +1,7 @@
 <h1 class="title">Settings</h1>
 <div class="page-content">
+  // TO-DO: Remove the Play button once done developing
+  <app-player-play-button />
   <lib-collapsible-section [data]="sections()" />
   <div class="footer-buttons">
     <button mat-flat-button color="error" (click)="openLogsDir.emit()">
