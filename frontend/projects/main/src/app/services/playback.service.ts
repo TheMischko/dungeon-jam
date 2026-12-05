@@ -222,6 +222,14 @@ export class PlaybackService {
     this.trackTransitionService.pause();
   }
 
+  async stop() {
+    await this.trackTransitionService.stop();
+  }
+
+  async fadeOutToStop() {
+    await this.trackTransitionService.fadeOut();
+  }
+
   async togglePlayPause(): Promise<void> {
     const state = await firstValueFrom(this.playback$);
     if (!state.currentTrack) {

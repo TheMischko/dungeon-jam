@@ -14,7 +14,7 @@ import { iconSet } from '@general/icons/icons';
 import { ButtonSize } from '@general/models/button.model';
 import { LucideDynamicIcon } from '@lucide/angular';
 
-export type PlayerPlayButtonState = 'play' | 'pause' | 'stop';
+export type PlayerPlayButtonState = 'play' | 'pause' | 'stop' | 'fadeToStop';
 
 const STOP_PREVIEW_DELAY_MS = 500;
 const STOP_TRIGGER_HOLD_MS = 900;
@@ -60,7 +60,7 @@ export class PlayerPlayButtonComponent implements OnDestroy {
   });
   readonly ariaLabel = computed(() => this.state());
   readonly stopFillHeight = computed(
-    () => `${Math.round(this.stopFillProgress() * 100)}%`,
+    () => `${Math.round(this.stopFillProgress() * 100)}%`
   );
 
   readonly currentIcon = computed(() => {
@@ -83,6 +83,9 @@ export class PlayerPlayButtonComponent implements OnDestroy {
   private stopFillStartTimestamp = 0;
 
   protected buttonClicked(event: MouseEvent): void {
+    if (this.disabled()) {
+      return;
+    }
     if (this.ignoreNextClick) {
       event.preventDefault();
       this.ignoreNextClick = false;
@@ -117,13 +120,15 @@ export class PlayerPlayButtonComponent implements OnDestroy {
     this.stateBeforeHold.set(this.state());
     this.previewTimerId = window.setTimeout(
       this.enterStopPreview,
-      STOP_PREVIEW_DELAY_MS,
+      STOP_PREVIEW_DELAY_MS
     );
   }
 
   protected releaseStopHold(event: MouseEvent): void {
     this.isPointerDown = false;
     this.clearPreviewTimer();
+
+    this.emitPauseOnShortHold();
 
     if (!this.isHoldingToStop()) {
       return;
@@ -167,7 +172,7 @@ export class PlayerPlayButtonComponent implements OnDestroy {
     this.scheduleNextFillFrame();
     this.stopTimerId = window.setTimeout(
       this.triggerStopFromHold,
-      STOP_TRIGGER_HOLD_MS,
+      STOP_TRIGGER_HOLD_MS
     );
   };
 
@@ -180,8 +185,8 @@ export class PlayerPlayButtonComponent implements OnDestroy {
 
     this.stopFillProgress.set(1);
     this.isHoldingToStop.set(false);
-    this.state.set('play');
-    this.clicked.emit('stop');
+    this.state.set('stop');
+    this.clicked.emit('fadeToStop');
     this.ignoreNextClick = true;
     this.clearFillAnimationFrame();
     this.scheduleFillReset();
@@ -196,6 +201,7 @@ export class PlayerPlayButtonComponent implements OnDestroy {
     const elapsed = timestamp - this.stopFillStartTimestamp;
     const progress = Math.min(elapsed / STOP_TRIGGER_HOLD_MS, 1);
     this.stopFillProgress.set(progress);
+    console.log(`Progress: ${progress}`);
 
     if (progress >= 1) {
       this.fillAnimationFrameId = undefined;
@@ -217,7 +223,7 @@ export class PlayerPlayButtonComponent implements OnDestroy {
   private scheduleNextFillFrame(): void {
     this.clearFillAnimationFrame();
     this.fillAnimationFrameId = window.requestAnimationFrame(
-      this.updateFillProgressFrame,
+      this.updateFillProgressFrame
     );
   }
 
@@ -270,5 +276,11 @@ export class PlayerPlayButtonComponent implements OnDestroy {
     this.clearStopTimer();
     this.clearFillResetTimer();
     this.clearFillAnimationFrame();
+  }
+
+  private emitPauseOnShortHold(): void {
+    if (this.stopFillProgress() <= 0.25) {
+      this.clicked.emit('pause');
+    }
   }
 }
