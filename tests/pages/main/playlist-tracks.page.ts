@@ -141,4 +141,18 @@ export class PlaylistTracksPage extends BaseMainPage {
     await playBtn.waitFor({ state: 'visible' });
     await playBtn.click();
   }
+
+  async removeTrackFromPlaylist(trackTitle: string): Promise<void> {
+    const actionsBtn = this.page
+      .locator(PlaylistTracksSelectors.DETAIL_TRACK_ROW_ACTIONS_BUTTON(trackTitle))
+      .first();
+    await actionsBtn.waitFor({ state: 'visible' });
+    await actionsBtn.click();
+
+    const removeOption = this.page
+      .locator(PlaylistTracksSelectors.MENU_ITEM_WITH_TEXT('Remove from playlist'))
+      .first();
+    await removeOption.waitFor({ state: 'visible' });
+    await removeOption.click();
+  }
 }

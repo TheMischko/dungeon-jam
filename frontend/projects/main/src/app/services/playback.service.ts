@@ -259,6 +259,20 @@ export class PlaybackService {
     this.trackTransitionService.setVolume(volumeNormalized);
   }
 
+  // Stops the track if playing, disposes if preloaded next, and removes it from queue and history
+  async clearTrack(trackId: string) {
+    const currentTrackId = await firstValueFrom(this.currentTrackId$);
+    if (currentTrackId !== null && currentTrackId === trackId) {
+      await this.trackTransitionService.stop();
+    }
+    const nextTrack = this.trackTransitionService.nextTrack.getValue();
+    if (nextTrack?.track.id === trackId) {
+      nextTrack.dispose();
+      this.trackTransitionService.nextTrack.next(undefined);
+    }
+    this.queueManager.removeTrack(trackId);
+  }
+
   private getStoredStateFromState(state: PlaybackState): StoredPlayback {
     return {
       volume: state.volume,
