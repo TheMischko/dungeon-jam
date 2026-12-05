@@ -68,6 +68,18 @@ describe('SessionsGridSmartComponent', () => {
       placement: DisplayOrderPlacement.BEFORE,
     });
   });
+
+  it('disables effectiveReorderingEnabled when searchFilter is non-empty', () => {
+    fixture.componentRef.setInput('reorderingEnabled', true);
+    fixture.detectChanges();
+    expect(component.effectiveReorderingEnabled()).toBe(true);
+
+    component.searchFilter.set('campaign');
+    expect(component.effectiveReorderingEnabled()).toBe(false);
+
+    component.searchFilter.set('   ');
+    expect(component.effectiveReorderingEnabled()).toBe(true);
+  });
 });
 
 function createSession(id: string): SessionData {

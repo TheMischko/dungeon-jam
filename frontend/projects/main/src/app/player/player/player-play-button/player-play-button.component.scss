@@ -1,0 +1,38 @@
+@use 'sass:color';
+@use 'colors' as col;
+
+:host ::ng-deep button.mdc-button.stop-fill-button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--stop-fill-height, 0%);
+    background: color.change(col.$primary, $alpha: 0.22);
+    pointer-events: none;
+    z-index: 0;
+    transition: height 60ms linear;
+  }
+
+  &.stop-preview-active::before {
+    background: color.change(col.$primary, $alpha: 0.42);
+  }
+}
+
+:host ::ng-deep .mdc-button__label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+
+.button-icon {
+  margin-bottom: -3px;
+}
+

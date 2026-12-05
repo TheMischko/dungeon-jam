@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -28,6 +29,10 @@ import { ActionsMenuBaseConfig } from '@general/components/display/actions-menu/
 import { TrackHighlightContext } from '../../../../models/track-highlight.model';
 import { SwitchComponent } from '@general/components/controls/switch/switch.component';
 import { MatButton } from '@angular/material/button';
+import { ReturnBackButtonComponent } from '../../../../components/return-back-button/return-back-button.component';
+import { NoHistoryNavigation } from '../../../../components/return-back-button/return-back-button.types';
+import { RedirectService } from '@general';
+import { RedirectPath } from '@shared/models/redirect.model';
 
 @Component({
   selector: 'app-scene-console',
@@ -41,12 +46,20 @@ import { MatButton } from '@angular/material/button';
     IconButtonComponent,
     SwitchComponent,
     MatButton,
+    ReturnBackButtonComponent,
   ],
   templateUrl: './scene-console.component.html',
   styleUrl: './scene-console.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SceneConsoleComponent {
+  private readonly redirectService = inject(RedirectService);
+
+  readonly noHistoryNavigation: NoHistoryNavigation = {
+    redirect: { path: RedirectPath.SCENES },
+    text: 'Back to Scenes',
+  };
+
   readonly scene = input<Scene>();
   readonly scenePlaying = input<boolean>();
   readonly playlist = input<Playlist | null | undefined>(undefined);
@@ -82,6 +95,13 @@ export class SceneConsoleComponent {
   readonly includeChildrenToggle = output<boolean>();
   readonly assignPlaylist = output<void>();
   readonly navigateToPlaylist = output<void>();
+
+  protected navigateToScene(sceneId: string): void {
+    this.redirectService.triggerRedirect({
+      path: RedirectPath.SCENES,
+      params: { sceneId },
+    });
+  }
 
   readonly hiddenContent = signal<boolean>(false);
 

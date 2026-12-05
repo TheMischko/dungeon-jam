@@ -18,7 +18,7 @@
       [paginationConfig]="paginationConfig()"
       (selectionChange)="selectionChanged($event)"
       (playEffect)="playEffect($event)"
-      (stopEffect)="stopEffect()"
+      (stopEffect)="stopEffect($event)"
       (search)="currentSearch.set($event)"
       (pageChange)="updatePaginationPage($event)"
     />

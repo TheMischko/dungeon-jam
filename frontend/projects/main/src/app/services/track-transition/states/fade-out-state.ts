@@ -10,9 +10,9 @@ import { Subscription } from 'rxjs';
 import { FadeInState } from './fade-in-state';
 
 export class FadeOutState implements TrackTransitionState {
-  private readonly destroyRef = inject(DestroyRef);
+  protected readonly destroyRef = inject(DestroyRef);
 
-  private fadeOutSub: Subscription | undefined;
+  protected fadeOutSub: Subscription | undefined;
 
   async onEnter(context: TrackTransitionStateContext): Promise<void> {
     const activeTrack = context.activeTrack.getValue();
@@ -53,6 +53,7 @@ export class FadeOutState implements TrackTransitionState {
   }
 
   async stop(context: TrackTransitionStateContext): Promise<void> {
+    context.activeTrack.getValue()?.dispose();
     await context.transitionTo(IdleState);
   }
 

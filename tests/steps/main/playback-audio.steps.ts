@@ -97,6 +97,14 @@ export class PlaybackAudioSteps extends BaseSteps {
     await expect(trackLabel).toHaveText(trackName, { timeout: 10000 });
   }
 
+  @then('the player should have no active track')
+  async assertNoActiveTrack(): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await expect(playerPage.getActiveTrackNameLocator()).toHaveText('', {
+      timeout: 10000,
+    });
+  }
+
   @when('the user clicks pause in the player')
   async clickPauseInPlayer(): Promise<void> {
     const playerPage = new PlayerPage(this.context);

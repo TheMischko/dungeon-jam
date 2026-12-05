@@ -11,3 +11,11 @@
   gap: 1rem;
   flex-wrap: wrap;
 }
+
+.empty-grid-message {
+  width: 100%;
+  text-align: center;
+  padding: 2rem 1rem;
+  margin: 0;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.7));
+}

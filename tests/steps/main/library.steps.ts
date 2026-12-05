@@ -42,4 +42,9 @@ export class LibrarySteps extends BaseSteps {
   async hoverAndPlayLibraryTrack(trackTitle: string): Promise<void> {
     await this.libraryPage.hoverAndPlayTrack(trackTitle);
   }
+
+  @when('the user deletes the library track {string}')
+  async deleteLibraryTrack(trackTitle: string): Promise<void> {
+    await this.libraryPage.deleteTrack(trackTitle);
+  }
 }

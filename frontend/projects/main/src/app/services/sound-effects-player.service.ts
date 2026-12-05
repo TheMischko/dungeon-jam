@@ -88,7 +88,7 @@ export class SoundEffectsPlayerService {
           soundEffect,
           howl,
           loop: shouldLoop,
-          volume: soundEffect.volume ?? 0.1,
+          volume: soundEffect.volume ?? 0.7,
         },
       });
       this.positionRecord.next({
@@ -121,6 +121,29 @@ export class SoundEffectsPlayerService {
     const state = this.stateRecord.getValue()[soundEffectId];
     if (!state) return;
     this.patchState(soundEffectId, { loop });
+  }
+
+  public seekSoundEffect(soundEffectId: string, position: number): void {
+    if (Number.isNaN(position) || position < 0) {
+      console.error(
+        `Trying to seek sound effect ${soundEffectId} with incorrect value.\nposition=${position}`
+      );
+      return;
+    }
+    const state = this.stateRecord.getValue()[soundEffectId];
+    if (!state) {
+      console.error(
+        `Trying to seek sound effect ${soundEffectId} that is not playing.`
+      );
+      return;
+    }
+    if (state.howl.duration() <= position) {
+      console.error(
+        `Trying to seek sound effect ${soundEffectId} with position greater than duration.\nposition=${position}, duration=${state.howl.duration()}`
+      );
+      return;
+    }
+    state.howl.seek(position);
   }
 
   private async createHowl(soundEffect: SoundEffect): Promise<Howl> {

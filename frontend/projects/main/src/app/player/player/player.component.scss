@@ -44,6 +44,7 @@
       white-space: nowrap;
       width: 100%;
       cursor: pointer;
+      min-height: 22px;
       &:hover {
         color: col.$primary-light;
       }

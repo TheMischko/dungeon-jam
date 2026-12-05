@@ -45,6 +45,8 @@ export class SoundEffectsDisplayComponent {
     'unchecked'
   );
   readonly hiddenColumns = input<string[]>([]);
+  readonly reorderingEnabled = input<boolean>(true);
+  readonly hasActiveSearchOrFilter = input<boolean>(false);
 
   readonly search = output<string>();
   readonly modeChange = output<'grid' | 'table'>();

@@ -37,6 +37,7 @@ import {
 export const iconSet = {
   PlayIcon: LucidePlay.icon,
   PauseIcon: LucidePause.icon,
+  StopIcon: LucideSquare.icon,
   PrevIcon: LucideSkipBack.icon,
   NextIcon: LucideSkipForward.icon,
   PlayNextIcon: LucideListStart.icon,

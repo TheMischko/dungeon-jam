@@ -18,7 +18,9 @@ import {
   EMPTY,
   filter,
   finalize,
+  firstValueFrom,
   from,
+  of,
   pipe,
   switchMap,
   tap,
@@ -28,8 +30,9 @@ import { inject } from '@angular/core';
 import { TrackService } from '../services/track.service';
 import { PlaylistApiService } from '@general/services/playlist-api.service';
 import { ToastService } from '@general/services/toast.service';
-import { ToastType } from '../../../../general/models/toast.model';
+import { ToastType } from '@general/models/toast.model';
 import { PlaylistStore } from '@general/stores/playlist.store';
+import { PlaybackService } from '../services/playback.service';
 
 type PlaylistTracksStoreState = {
   loading: boolean;
@@ -55,7 +58,8 @@ export const PlaylistTracksStore = signalStore(
       trackService = inject(TrackService),
       playlistService = inject(PlaylistApiService),
       playlistStore = inject(PlaylistStore),
-      toastService = inject(ToastService)
+      toastService = inject(ToastService),
+      playbackService = inject(PlaybackService)
     ) => {
       const load = rxMethod<PlaylistTracksQuery>(
         pipe(
@@ -80,6 +84,23 @@ export const PlaylistTracksStore = signalStore(
         )
       );
 
+      const isPlaylistOrAncestorActive = (
+        playlistId: string,
+        activePlaylistId: string | undefined
+      ): boolean => {
+        if (!activePlaylistId) {
+          return false;
+        }
+        let currentId: string | undefined = playlistId;
+        while (currentId) {
+          if (currentId === activePlaylistId) {
+            return true;
+          }
+          currentId = playlistStore.getParent(currentId)?.id;
+        }
+        return false;
+      };
+
       const removeTrackFromPlaylist = rxMethod<{
         playlistId: string | string[];
         trackId: string;
@@ -93,15 +114,29 @@ export const PlaylistTracksStore = signalStore(
             return from(ids).pipe(
               concatMap((id) => playlistService.removeTracks(id, [trackId])),
               toArray(),
-              tap((updatedPlaylists) => {
-                playlistStore.syncPlaylists(updatedPlaylists);
-                playlistStore.load(playlistStore.lastLoadQuery());
-                const lastLoadOptions = store.lastLoadOptions();
-                if (!lastLoadOptions) {
-                  return;
-                }
-                load(lastLoadOptions);
-              }),
+              switchMap((updatedPlaylists) =>
+                from(firstValueFrom(playbackService.playback$)).pipe(
+                  switchMap((currentPlaybackState) => {
+                    const trackPartOfActivePlaylist = ids.some((id) =>
+                      isPlaylistOrAncestorActive(
+                        id,
+                        currentPlaybackState.playlistId
+                      )
+                    );
+                    return trackPartOfActivePlaylist
+                      ? from(playbackService.clearTrack(trackId))
+                      : of(undefined);
+                  }),
+                  tap(() => {
+                    playlistStore.syncPlaylists(updatedPlaylists);
+                    playlistStore.load(playlistStore.lastLoadQuery());
+                    const lastLoadOptions = store.lastLoadOptions();
+                    if (lastLoadOptions) {
+                      load(lastLoadOptions);
+                    }
+                  })
+                )
+              ),
               catchError((err) => {
                 toastService.createToast('Save error', err, ToastType.Error);
                 return EMPTY;

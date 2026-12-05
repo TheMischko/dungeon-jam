@@ -30,6 +30,8 @@ export class SoundEffectCardGridComponent {
   readonly loading = input<boolean>(false);
   readonly actionsMenu = input<ActionsMenuBaseConfig<SoundEffect>[]>([]);
   readonly cardSize = input<number>(0.75);
+  readonly reorderingEnabled = input<boolean>(true);
+  readonly hasActiveSearchOrFilter = input<boolean>(false);
 
   /**
    * List of currently playing Sound Effect's IDs.
