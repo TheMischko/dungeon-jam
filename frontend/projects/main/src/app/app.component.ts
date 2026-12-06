@@ -63,9 +63,6 @@ export class AppComponent {
       .subscribe();
     this.routingListenerService.initialize();
     this.keyboardShortcutService.initialize();
-    this.keyboardShortcutService.playPauseToggle$
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.playbackService.togglePlayPause());
     this.keyboardShortcutService.closeSignal$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.dialogService.closeMostRecentDialog());

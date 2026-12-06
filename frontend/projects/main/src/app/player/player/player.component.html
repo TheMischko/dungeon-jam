@@ -23,6 +23,7 @@
       <app-player-play-button
         [disabled]="!currentTrack()"
         [state]="playPauseState()"
+        [trackId]="currentTrack()?.id"
         (clicked)="togglePlayPause($event)"
       ></app-player-play-button>
 

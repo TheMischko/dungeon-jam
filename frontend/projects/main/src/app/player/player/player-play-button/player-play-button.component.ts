@@ -2,16 +2,22 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  HostListener,
+  inject,
   input,
   model,
   OnDestroy,
   output,
   signal,
+  untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgClass } from '@angular/common';
 import { MatButton } from '@angular/material/button';
 import { iconSet } from '@general/icons/icons';
 import { ButtonSize } from '@general/models/button.model';
+import { KeyboardShortcutService } from '@general/services/keyboard-shortcut.service';
 import { LucideDynamicIcon } from '@lucide/angular';
 
 export type PlayerPlayButtonState = 'play' | 'pause' | 'stop' | 'fadeToStop';
@@ -32,8 +38,38 @@ export class PlayerPlayButtonComponent implements OnDestroy {
   readonly state = model<PlayerPlayButtonState>('play');
   readonly size = input<ButtonSize>('regular');
   readonly disabled = input<boolean>(false);
+  readonly trackId = input<string | undefined>(undefined);
 
   readonly clicked = output<PlayerPlayButtonState>();
+
+  private readonly keyboardShortcutService = inject(KeyboardShortcutService);
+
+  constructor() {
+    effect(() => {
+      this.trackId();
+      untracked(() => {
+        if (this.isHoldingToStop() || this.state() === 'stop') {
+          this.cancelStopPreview();
+        }
+      });
+    });
+
+    this.keyboardShortcutService.playPauseKeyDown$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        if (!this.disabled()) {
+          this.beginHold();
+        }
+      });
+
+    this.keyboardShortcutService.playPauseKeyUp$
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        if (!this.disabled()) {
+          this.releaseSpaceHold();
+        }
+      });
+  }
 
   readonly stateBeforeHold = signal<PlayerPlayButtonState>('play');
   readonly isHoldingToStop = signal<boolean>(false);
@@ -83,7 +119,7 @@ export class PlayerPlayButtonComponent implements OnDestroy {
   private stopFillStartTimestamp = 0;
 
   protected buttonClicked(event: MouseEvent): void {
-    if (this.disabled()) {
+    if (this.disabled() || event.button !== 0) {
       return;
     }
     if (this.ignoreNextClick) {
@@ -92,6 +128,78 @@ export class PlayerPlayButtonComponent implements OnDestroy {
       return;
     }
 
+    this.emitClickAndToggleState();
+  }
+
+  protected startStopHold(event: PointerEvent): void {
+    if (this.disabled() || event.button !== 0) {
+      return;
+    }
+
+    this.beginHold();
+  }
+
+  protected releaseStopHold(event: MouseEvent): void {
+    if (this.disabled() || event.button !== 0) {
+      return;
+    }
+
+    this.endHold(event);
+  }
+
+  @HostListener('window:blur')
+  protected cancelStopHoldOnLeave(): void {
+    const wasPointerDown = this.isPointerDown;
+    this.isPointerDown = false;
+    this.clearPreviewTimer();
+
+    if (wasPointerDown) {
+      this.ignoreNextClick = true;
+    }
+
+    if (!this.isHoldingToStop()) {
+      return;
+    }
+
+    this.cancelStopPreview();
+  }
+
+  protected handleKeyDown(event: KeyboardEvent): void {
+    if (event.code !== 'Space' || this.disabled()) {
+      return;
+    }
+
+    event.preventDefault();
+    if (event.repeat) {
+      return;
+    }
+
+    this.beginHold();
+  }
+
+  protected handleKeyUp(event: KeyboardEvent): void {
+    if (event.code !== 'Space' || this.disabled()) {
+      return;
+    }
+
+    event.preventDefault();
+    this.releaseSpaceHold(event);
+  }
+
+  private releaseSpaceHold(event?: Event): void {
+    if (this.ignoreNextClick) {
+      this.ignoreNextClick = false;
+      return;
+    }
+
+    const wasHolding = this.isHoldingToStop();
+    this.endHold(event);
+    if (!wasHolding) {
+      this.emitClickAndToggleState();
+    }
+  }
+
+  private emitClickAndToggleState(): void {
     this.clicked.emit(this.state());
     if (this.state() === 'play') {
       this.state.set('pause');
@@ -103,8 +211,12 @@ export class PlayerPlayButtonComponent implements OnDestroy {
     }
   }
 
-  protected startStopHold(): void {
-    if (this.disabled()) {
+  private beginHold(): void {
+    this.ignoreNextClick = false;
+
+    if (this.state() === 'stop') {
+      this.clicked.emit('stop');
+      this.ignoreNextClick = true;
       return;
     }
 
@@ -124,29 +236,16 @@ export class PlayerPlayButtonComponent implements OnDestroy {
     );
   }
 
-  protected releaseStopHold(event: MouseEvent): void {
+  private endHold(event?: Event): void {
     this.isPointerDown = false;
     this.clearPreviewTimer();
-
-    this.emitPauseOnShortHold();
 
     if (!this.isHoldingToStop()) {
       return;
     }
 
-    event.preventDefault();
+    event?.preventDefault();
     this.ignoreNextClick = true;
-    this.cancelStopPreview();
-  }
-
-  protected cancelStopHoldOnLeave(): void {
-    this.isPointerDown = false;
-    this.clearPreviewTimer();
-
-    if (!this.isHoldingToStop()) {
-      return;
-    }
-
     this.cancelStopPreview();
   }
 
@@ -201,7 +300,6 @@ export class PlayerPlayButtonComponent implements OnDestroy {
     const elapsed = timestamp - this.stopFillStartTimestamp;
     const progress = Math.min(elapsed / STOP_TRIGGER_HOLD_MS, 1);
     this.stopFillProgress.set(progress);
-    console.log(`Progress: ${progress}`);
 
     if (progress >= 1) {
       this.fillAnimationFrameId = undefined;
@@ -276,11 +374,5 @@ export class PlayerPlayButtonComponent implements OnDestroy {
     this.clearStopTimer();
     this.clearFillResetTimer();
     this.clearFillAnimationFrame();
-  }
-
-  private emitPauseOnShortHold(): void {
-    if (this.stopFillProgress() <= 0.25) {
-      this.clicked.emit('pause');
-    }
   }
 }

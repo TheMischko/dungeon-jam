@@ -6,8 +6,11 @@ import { isTypingOrInteractiveTarget } from '@general/utils/is-typing-target';
   providedIn: 'root',
 })
 export class KeyboardShortcutService {
-  private readonly playPauseToggle = new Subject<void>();
-  readonly playPauseToggle$ = this.playPauseToggle.asObservable();
+  private readonly playPauseKeyDown = new Subject<void>();
+  readonly playPauseKeyDown$ = this.playPauseKeyDown.asObservable();
+
+  private readonly playPauseKeyUp = new Subject<void>();
+  readonly playPauseKeyUp$ = this.playPauseKeyUp.asObservable();
 
   private readonly closeSignal = new Subject<void>();
   readonly closeSignal$ = this.closeSignal.asObservable();
@@ -21,12 +24,16 @@ export class KeyboardShortcutService {
     this.initialized = true;
 
     window.addEventListener('keydown', (event: KeyboardEvent) => {
-      this.listenForPlayPauseToggle(event);
+      this.listenForPlayPauseKeyDown(event);
       this.listenForEscapeKeydown(event);
+    });
+
+    window.addEventListener('keyup', (event: KeyboardEvent) => {
+      this.listenForPlayPauseKeyUp(event);
     });
   }
 
-  private listenForPlayPauseToggle(event: KeyboardEvent): void {
+  private listenForPlayPauseKeyDown(event: KeyboardEvent): void {
     if (event.code !== 'Space' && event.key !== ' ') {
       return;
     }
@@ -34,7 +41,21 @@ export class KeyboardShortcutService {
       return;
     }
     event.preventDefault();
-    this.playPauseToggle.next();
+    if (event.repeat) {
+      return;
+    }
+    this.playPauseKeyDown.next();
+  }
+
+  private listenForPlayPauseKeyUp(event: KeyboardEvent): void {
+    if (event.code !== 'Space' && event.key !== ' ') {
+      return;
+    }
+    if (isTypingOrInteractiveTarget(event.target)) {
+      return;
+    }
+    event.preventDefault();
+    this.playPauseKeyUp.next();
   }
 
   private listenForEscapeKeydown(event: KeyboardEvent): void {

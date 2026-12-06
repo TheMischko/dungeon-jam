@@ -13,7 +13,7 @@ export class FadeToStopState extends FadeOutState {
     }
 
     this.fadeOutSub = activeTrack
-      .fade(1, 0, context.crossFadeDuration)
+      .fade(activeTrack.currentFadeFactor, 0, context.crossFadeDuration)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         complete: async () => {
