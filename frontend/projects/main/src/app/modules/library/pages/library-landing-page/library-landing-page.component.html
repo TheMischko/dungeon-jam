@@ -20,9 +20,11 @@
     [actionsMenuConfig]="songMenuActions()"
     [loading]="tracksLoading()"
     [highlightContext]="trackHighlightContext"
+    [initialPageSize]="initialPageSize()"
     (playTrack)="playTrack($event)"
     (pauseTrack)="pauseTrack()"
     (queryChange)="currentQuery.set($event)"
     (actionMenuClosed)="actionsClosed($event)"
+    (pageSizeChange)="storePageSize($event)"
   ></app-songs-table>
 </app-files-drop-in-zone>

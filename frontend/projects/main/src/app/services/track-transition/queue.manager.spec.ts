@@ -95,4 +95,33 @@ describe('QueueManager', () => {
     ]);
     expect(upcoming.some((item) => item.isInjected)).toBe(false);
   });
+
+  it('shifts currentIndex when removing an earlier track so upcoming queue stays intact', async () => {
+    manager.setShuffle(false);
+    manager.setQueue(tracks.slice(0, 4)); // track-1..track-4, currentIndex=0
+    manager.advanceNext(); // currentIndex=1 (track-2)
+    manager.advanceNext(); // currentIndex=2 (track-3)
+
+    manager.removeTrack('track-1');
+
+    const upcoming = await firstValueFrom(manager.queue$);
+    expect(upcoming.map((item) => item.track.id)).toEqual(['track-4']);
+    expect(manager.peekNext()?.id).toBe('track-4');
+  });
+
+  it('removes injected playNext tracks and resets currentIndex when removing active track', async () => {
+    manager.setShuffle(false);
+    manager.setQueue(tracks.slice(0, 3)); // track-1..track-3, currentIndex=0
+    manager.injectNextTrack(tracks[9]); // track-10
+
+    manager.removeTrack('track-10');
+    manager.removeTrack('track-1');
+
+    const upcoming = await firstValueFrom(manager.queue$);
+    expect(upcoming.map((item) => item.track.id)).toEqual([
+      'track-2',
+      'track-3',
+    ]);
+    expect(manager.peekNext()?.id).toBe('track-2');
+  });
 });

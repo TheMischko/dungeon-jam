@@ -14,6 +14,7 @@
   [viewMode]="viewMode()"
   [initContentHidden]="initContentHidden()"
   [trackHighlightContext]="trackHighlightContext()"
+  [initialPageSize]="initialPageSize()"
   (changeAmbience)="changeAmbienceSelection()"
   (changeStingers)="changeStingerSelection()"
   (playScene)="playScene()"
@@ -33,4 +34,5 @@
   (includeChildrenToggle)="toggleIncludeChildrenTrack($event)"
   (assignPlaylist)="openSelectPlaylistDialog()"
   (navigateToPlaylist)="navigateToCurrentPlaylist()"
+  (pageSizeChange)="storePageSize($event)"
 ></app-scene-console>

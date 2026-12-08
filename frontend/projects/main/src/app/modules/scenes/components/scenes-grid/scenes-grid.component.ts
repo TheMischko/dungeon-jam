@@ -19,6 +19,7 @@ import {
 } from '../../../../models/grid.model';
 import { GridControlsComponent } from '../../../../components/grid/grid-controls/grid-controls.component';
 import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
+import { LoaderComponent } from '@general/components/display/loader/loader.component';
 
 @Component({
   selector: 'app-scenes-grid',
@@ -29,6 +30,7 @@ import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
     GridControlsComponent,
     CdkDropList,
     CdkDrag,
+    LoaderComponent,
   ],
   templateUrl: './scenes-grid.component.html',
   styleUrl: './scenes-grid.component.scss',
@@ -49,6 +51,7 @@ export class ScenesGridComponent {
   readonly currentSizeIndex = input<number>(0);
   readonly initialSelection = input<Scene[]>();
   readonly reorderingEnabled = input<boolean>(false);
+  readonly hasActiveSearchOrFilter = input<boolean>(false);
 
   readonly showDetail = output<Scene>();
   readonly playScene = output<Scene>();

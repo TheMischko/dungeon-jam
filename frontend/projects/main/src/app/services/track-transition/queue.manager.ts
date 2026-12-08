@@ -266,6 +266,39 @@ export class QueueManager {
     }
   }
 
+  // Removes track from queue, playNext, trackList, and history, keeping currentIndex aligned
+  removeTrack(trackId: string) {
+    const currentQueue = this.currentQueue;
+    const currentIndex = this.currentIndex.getValue();
+
+    if (currentIndex !== undefined) {
+      if (currentQueue[currentIndex]?.id === trackId) {
+        this.currentIndex.next(undefined);
+        this.isCurrentTrackInjected.next(false);
+      } else {
+        const removedBeforeCurrent = currentQueue
+          .slice(0, currentIndex)
+          .filter((track) => track.id === trackId).length;
+        if (removedBeforeCurrent > 0) {
+          this.currentIndex.next(currentIndex - removedBeforeCurrent);
+        }
+      }
+    }
+
+    this.queue.next(currentQueue.filter((track) => track.id !== trackId));
+    this.playNext.next(
+      this.playNext.getValue().filter((track) => track.id !== trackId)
+    );
+
+    const currentTrackList = this.trackList.getValue();
+    this.trackList.next(
+      currentTrackList.filter((track) => track.id !== trackId)
+    );
+
+    const currentHistory = this.history.getValue();
+    this.history.next(currentHistory.filter((track) => track.id !== trackId));
+  }
+
   private mapToQueueItem(track: Track, isInjected: boolean): QueueItem {
     return {
       track,

@@ -97,6 +97,14 @@ export class PlaybackAudioSteps extends BaseSteps {
     await expect(trackLabel).toHaveText(trackName, { timeout: 10000 });
   }
 
+  @then('the player should have no active track')
+  async assertNoActiveTrack(): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await expect(playerPage.getActiveTrackNameLocator()).toHaveText('', {
+      timeout: 10000,
+    });
+  }
+
   @when('the user clicks pause in the player')
   async clickPauseInPlayer(): Promise<void> {
     const playerPage = new PlayerPage(this.context);
@@ -107,6 +115,12 @@ export class PlaybackAudioSteps extends BaseSteps {
   async clickPlayInPlayer(): Promise<void> {
     const playerPage = new PlayerPage(this.context);
     await playerPage.clickPlayPause();
+  }
+
+  @when('the user tries to click play in the player')
+  async tryClickPlayInPlayer(): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.clickPlayPause(true);
   }
 
   @when('the user clicks next track in the player')
@@ -157,6 +171,95 @@ export class PlaybackAudioSteps extends BaseSteps {
     const playerPage = new PlayerPage(this.context);
     const icon = playerPage.getVolumeIconLocator();
     await expect(icon).toHaveClass(/lucide-volume-2|lucide-volume-1/, { timeout: 5000 });
+  }
+
+  @when('the user sets repeat mode in the player to {string}')
+  async setRepeatMode(mode: string): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.setRepeatMode(mode as 'none' | 'all' | 'single');
+  }
+
+  @when('the user holds the play-pause button until stop is triggered')
+  async holdPlayPauseUntilStop(): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.pressAndHoldPlayPause(1550, 'left');
+    await playerPage.releaseMouse('left');
+  }
+
+  @when('the user holds the play-pause button for {int} ms')
+  async holdPlayPauseForMs(ms: number): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.pressAndHoldPlayPause(ms, 'left');
+  }
+
+  @when('the user holds the play-pause button for {int} ms with {string} mouse button')
+  async holdPlayPauseWithMouseButton(ms: number, button: string): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.pressAndHoldPlayPause(
+      ms,
+      button as 'left' | 'right' | 'middle'
+    );
+  }
+
+  @when('the user releases the {string} mouse button')
+  async releaseMouseButton(button: string): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.releaseMouse(button as 'left' | 'right' | 'middle');
+  }
+
+  @when('the user moves the mouse away from the play-pause button and back before releasing')
+  async moveMouseAwayAndBack(): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.moveMouseAwayFromPlayPause();
+    await this.context.windows.mainWindow.waitForTimeout(100);
+    await playerPage.moveMouseBackToPlayPause();
+    await playerPage.releaseMouse('left');
+  }
+
+  @when('the play-pause button loses focus')
+  async blurPlayPauseButton(): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.blurPlayPause();
+  }
+
+  @when('the user holds the Space key on the play-pause button for {int} ms')
+  async holdSpaceOnPlayPause(ms: number): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.holdSpaceKey(ms);
+  }
+
+  @when('the user holds the Space key globally for {int} ms')
+  async holdSpaceGlobally(ms: number): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.holdGlobalSpaceKey(ms);
+  }
+
+  @when('the user releases the Space key')
+  async releaseSpaceOnPlayPause(): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.releaseSpaceKey();
+  }
+
+  @then('the player play-pause button should be in {string} state')
+  async assertPlayPauseButtonState(expectedState: string): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await expect(playerPage.getPlayPauseButtonLocator()).toHaveAttribute(
+      'aria-label',
+      expectedState,
+      { timeout: 5000 }
+    );
+  }
+
+  @then('the active track position in player should be {string}')
+  async assertActiveTrackPosition(expectedPosition: string): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    const pattern =
+      expectedPosition === '--:--' || expectedPosition === '0:00'
+        ? /^(00:00|--:--)$/
+        : expectedPosition;
+    await expect(playerPage.getTrackPositionLocator()).toHaveText(pattern, {
+      timeout: 5000,
+    });
   }
 }
 

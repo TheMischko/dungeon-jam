@@ -93,4 +93,9 @@ export class PlaylistTracksSteps extends BaseSteps {
   async playChildPlaylistCard(childPlaylistName: string): Promise<void> {
     await this.page.clickChildPlaylistCardPlayButton(childPlaylistName);
   }
+
+  @when('the user removes track {string} from the playlist')
+  async removeTrackFromPlaylist(trackTitle: string): Promise<void> {
+    await this.page.removeTrackFromPlaylist(trackTitle);
+  }
 }

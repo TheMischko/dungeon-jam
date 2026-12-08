@@ -17,19 +17,31 @@
     [cdkDropListDisabled]="!reorderingEnabled()"
     (cdkDropListDropped)="reorderDrop.emit($event)"
   >
-    @for (session of sessions(); track session.id) {
-      @let image = getSessionImage(session);
-      <app-grid-item
-        cdkDrag
-        cdkDragPreviewClass="ordered-item-drag-preview"
-        [cdkDragData]="session"
-        [cdkDragDisabled]="!reorderingEnabled()"
-        [title]="session.name"
-        [image]="image"
-        [noImageIcon]="SessionIcon"
-        [sizeConfig]="sizeConfig()"
-        (clicked)="sessionClick.emit(session)"
-      ></app-grid-item>
+    @if (loading()) {
+      <lib-loader class="grid-loader" size="large"></lib-loader>
+    } @else if ((sessions()?.length ?? 0) === 0) {
+      <p class="empty-grid-message">
+        {{
+          hasActiveSearchOrFilter()
+            ? 'No sessions match your search.'
+            : 'No sessions yet.'
+        }}
+      </p>
+    } @else {
+      @for (session of sessions(); track session.id) {
+        @let image = getSessionImage(session);
+        <app-grid-item
+          cdkDrag
+          cdkDragPreviewClass="ordered-item-drag-preview"
+          [cdkDragData]="session"
+          [cdkDragDisabled]="!reorderingEnabled()"
+          [title]="session.name"
+          [image]="image"
+          [noImageIcon]="SessionIcon"
+          [sizeConfig]="sizeConfig()"
+          (clicked)="sessionClick.emit(session)"
+        ></app-grid-item>
+      }
     }
   </div>
 </div>

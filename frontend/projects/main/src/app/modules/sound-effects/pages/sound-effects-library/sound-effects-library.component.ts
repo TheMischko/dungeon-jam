@@ -34,6 +34,8 @@ export class SoundEffectsLibraryComponent {
   readonly playingEffectIds = input<string[]>([]);
   readonly focusSoundEffectId = input<string>();
   readonly pagination = input<PaginationConfig | undefined>(undefined);
+  readonly reorderingEnabled = input<boolean>(true);
+  readonly hasActiveSearchOrFilter = input<boolean>(false);
 
   readonly uploadAudioFiles = output<AudioTrack[]>();
   readonly playEffect = output<SoundEffect>();

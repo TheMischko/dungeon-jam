@@ -21,6 +21,8 @@
         [currentlyPlaying]="currentlyPlaying()"
         [actionsMenu]="actionsMenu()"
         [cardSize]="cardSize()"
+        [reorderingEnabled]="reorderingEnabled()"
+        [hasActiveSearchOrFilter]="hasActiveSearchOrFilter()"
         (playEffect)="playEffect.emit($event)"
         (stopEffect)="stopEffect.emit($event)"
         (toggleEffectLoop)="toggleEffectLoop.emit($event)"

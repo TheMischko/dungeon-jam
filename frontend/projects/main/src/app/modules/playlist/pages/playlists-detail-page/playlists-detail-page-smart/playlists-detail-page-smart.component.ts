@@ -78,6 +78,12 @@ import {
   toArray,
 } from 'rxjs';
 import { TrackService } from '../../../../../services/track.service';
+import { UiPreferencesApiService } from '@general';
+import {
+  UiPreferences,
+  UiPreferencesKey,
+} from '@shared/models/ui-preferences.model';
+import { DEFAULT_PAGE_SIZE } from '../../../../../models/pagination.model';
 
 @Component({
   selector: 'app-playlists-detail-page-smart',
@@ -103,10 +109,22 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
   private readonly tagsStore = inject(TagsStore);
   private readonly viewContainerRef = inject(ViewContainerRef);
   private readonly discoverStateService = inject(DiscoverTracksStateService);
+  private readonly uiPreferencesService = inject(UiPreferencesApiService);
 
   readonly playlistId = input<string>('', { alias: 'id' });
 
   readonly tracks = this.playlistTracksStore.entities;
+
+  readonly uiPreferences = toSignal(
+    this.uiPreferencesService
+      .getUiPreferences(UiPreferencesKey.PLAYLIST_DETAIL)
+      .pipe(take(1)),
+    { initialValue: {} as UiPreferences }
+  );
+
+  readonly initialPageSize = computed(
+    () => this.uiPreferences().pageSize ?? DEFAULT_PAGE_SIZE
+  );
 
   readonly playlist = computed(() => {
     const playlistId = this.playlistId();
@@ -147,7 +165,9 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
     return state?.isPlaying ? (state.playlistId ?? null) : null;
   });
   readonly isPlaylistPlaying = computed<boolean>(() => {
-    return this.playingPlaylistId() === this.playlistId() && !!this.playlistId();
+    return (
+      this.playingPlaylistId() === this.playlistId() && !!this.playlistId()
+    );
   });
   readonly playlistImageUrl = signal<string | null>(null);
   readonly currentFilter = signal<string | undefined>(undefined);
@@ -602,5 +622,17 @@ export class PlaylistsDetailPageSmartComponent implements OnInit {
           this.playlistToastService.showTracksAddedError(err);
         },
       });
+  }
+
+  protected updatePageSize(pageSize: number) {
+    this.uiPreferencesService
+      .patchUiPreferences(
+        UiPreferencesKey.PLAYLIST_DETAIL,
+        {
+          pageSize,
+        },
+        false
+      )
+      .subscribe();
   }
 }

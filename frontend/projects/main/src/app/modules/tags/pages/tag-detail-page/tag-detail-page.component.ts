@@ -18,6 +18,10 @@ import { ActionsMenuConfig } from '@general/components/display/actions-menu/acti
 import { Playlist } from '@shared/models/playlist.model';
 import { MatButton } from '@angular/material/button';
 import { LucideDynamicIcon } from '@lucide/angular';
+import { ReturnBackButtonComponent } from '../../../../components/return-back-button/return-back-button.component';
+import { NoHistoryNavigation } from '../../../../components/return-back-button/return-back-button.types';
+import { RedirectPath } from '@shared/models/redirect.model';
+import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
 
 @Component({
   selector: 'app-tag-detail-page',
@@ -27,6 +31,7 @@ import { LucideDynamicIcon } from '@lucide/angular';
     IconButtonComponent,
     MatButton,
     LucideDynamicIcon,
+    ReturnBackButtonComponent,
   ],
   templateUrl: './tag-detail-page.component.html',
   styleUrl: './tag-detail-page.component.scss',
@@ -34,17 +39,23 @@ import { LucideDynamicIcon } from '@lucide/angular';
   standalone: true,
 })
 export class TagDetailPageComponent {
+  readonly noHistoryNavigation: NoHistoryNavigation = {
+    redirect: { path: RedirectPath.TAGS },
+    text: 'Back to Tags',
+  };
   readonly tag = input<TagData | null>(null);
   readonly tracks = input<Track[]>([]);
   readonly loading = input<boolean>(false);
   readonly playingTrackId = input<string | null>(null);
   readonly songsTableActions = input<ActionsMenuConfig<Track, Playlist>[]>([])
+  readonly initialPageSize = input<number>(DEFAULT_PAGE_SIZE);
 
   readonly playTrack = output<Track>();
   readonly pauseTrack = output<void>();
   readonly colorChange = output<string>();
   readonly titleChange = output<string>();
   readonly addTracks = output<void>();
+  readonly pageSizeChange = output<number>();
 
   readonly titleInput = viewChild('titleInput', { read: ElementRef<HTMLInputElement>});
   readonly colorInput = viewChild.required('colorInput', { read: ElementRef<HTMLInputElement>});

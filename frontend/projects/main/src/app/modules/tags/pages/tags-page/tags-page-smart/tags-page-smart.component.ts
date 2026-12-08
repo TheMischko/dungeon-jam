@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { TagsStore } from '@general/stores/tags.store';
 import { TagRow } from '../../../models/tag-row.model';
 import { TagsPageComponent } from '../tags-page.component';
-import { Router } from '@angular/router';
-import { tagRouteStrings } from '../../../tag-route-strings';
+import { RedirectService } from '@general';
+import { RedirectPath } from '@shared/models/redirect.model';
 import { QueryOptions } from '@shared/models/request.model';
 import { SortDirection } from '@shared/models/common.model';
 
@@ -15,7 +15,7 @@ import { SortDirection } from '@shared/models/common.model';
 })
 export class TagsPageSmartComponent implements OnInit {
   private readonly tagsStore = inject(TagsStore);
-  private readonly router = inject(Router);
+  private readonly redirectService = inject(RedirectService);
 
   protected currentQuery = signal<QueryOptions>({
     sortBy: 'title',
@@ -43,7 +43,10 @@ export class TagsPageSmartComponent implements OnInit {
     this.tagsStore.loadDetails(this.currentQuery);
   }
 
-  protected async showTagDetail(tagData: TagRow) {
-    await this.router.navigate([tagRouteStrings.detail, tagData.id], { relativeTo: this.router.routerState.root.firstChild });
+  protected showTagDetail(tagData: TagRow) {
+    this.redirectService.triggerRedirect({
+      path: RedirectPath.TAGS,
+      params: { tagId: tagData.id },
+    });
   }
 }

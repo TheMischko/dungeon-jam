@@ -18,10 +18,19 @@
     cdkDropList
     [cdkDropListOrientation]="dropListOrientation()"
     [cdkDropListData]="dataSet()"
+    [cdkDropListDisabled]="!reorderingEnabled()"
     (cdkDropListDropped)="playlistDropped($event)"
   >
     @if (loading()) {
       <lib-loader [center]="true" [size]="'large'"></lib-loader>
+    } @else if ((dataSet()?.length ?? 0) === 0) {
+      <p class="empty-grid-message">
+        {{
+          hasActiveSearchOrFilter()
+            ? 'No playlists match your search.'
+            : 'No playlists yet.'
+        }}
+      </p>
     } @else {
       @for (playlist of dataSet(); track trackPlaylist(playlist)) {
         <app-playlist-grid-item
