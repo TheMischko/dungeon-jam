@@ -16,6 +16,7 @@ import { DisplayOrderManager } from '../managers/display-order.manager';
 import { SceneManager } from '../managers/scene.manager';
 import { SessionManager } from '../managers/session.manager';
 import { UpdateManager } from '../managers/update.manager';
+import { UiPreferencesManager } from '../managers/ui-preferences.manager';
 
 /**
  * Manager initialization configuration
@@ -135,6 +136,12 @@ export function getManagersInitConfig(
       name: 'Sessions',
       initFunction: async () => {
         await SessionManager.getInstance();
+      },
+    },
+    {
+      name: 'UiPreferences',
+      initFunction: async () => {
+        await UiPreferencesManager.getInstance();
       },
     },
   ];

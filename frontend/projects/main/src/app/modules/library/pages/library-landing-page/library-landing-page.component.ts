@@ -42,6 +42,12 @@ import {
   ConfirmationDialogData,
 } from '../../../../components/dialog/confirmation-dialog/confirmation-dialog.component';
 import { createLibraryContext } from '../../../../models/track-highlight.model';
+import { UiPreferencesApiService } from '@general';
+import {
+  UiPreferences,
+  UiPreferencesKey,
+} from '@shared/models/ui-preferences.model';
+import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
 
 @Component({
   selector: 'app-library-landing-page',
@@ -61,9 +67,20 @@ export class LibraryLandingPageComponent implements OnInit {
     DefaultTrackActionsService
   );
   private readonly audioFilesService = inject(AudioFilesService);
+  private readonly uiPreferencesService = inject(UiPreferencesApiService);
 
   readonly tracks = this.trackStore.entities;
   readonly tracksLoading = this.trackStore.loading;
+
+  readonly initialUiPreferences = toSignal(
+    this.uiPreferencesService
+      .getUiPreferences(UiPreferencesKey.Library)
+      .pipe(take(1)),
+    { initialValue: {} as UiPreferences }
+  );
+  readonly initialPageSize = computed(
+    () => this.initialUiPreferences()?.pageSize ?? DEFAULT_PAGE_SIZE
+  );
 
   readonly playbackState = toSignal(this.playbackService.playback$, {
     initialValue: initialPlaybackState,
@@ -223,5 +240,18 @@ export class LibraryLandingPageComponent implements OnInit {
       .subscribe((audioTracks: AudioTrack[]) => {
         this.openUploadDialog(audioTracks);
       });
+  }
+
+  protected storePageSize(pageSize: number) {
+    this.uiPreferencesService
+      .patchUiPreferences(
+        UiPreferencesKey.Library,
+        {
+          pageSize,
+        },
+        false
+      )
+      .pipe(take(1))
+      .subscribe();
   }
 }

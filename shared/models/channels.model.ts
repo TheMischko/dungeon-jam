@@ -142,6 +142,11 @@ export enum EntitySyncChannel {
   CHANGED = 'entity-sync/change',
 }
 
+export enum UiPreferencesChannel {
+  GET = 'ui-preferences/get',
+  UPDATE = 'ui-preferences/update',
+}
+
 export type AppChannel =
   | GeneralChannels
   | TrackChannel
@@ -159,4 +164,5 @@ export type AppChannel =
   | NotificationChannel
   | DisplayOrderChannel
   | UpdateChannel
-  | EntitySyncChannel;
+  | EntitySyncChannel
+  | UiPreferencesChannel;
