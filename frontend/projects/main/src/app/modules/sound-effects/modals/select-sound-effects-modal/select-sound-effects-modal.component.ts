@@ -7,6 +7,7 @@ import {
   OnDestroy,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { SoundEffectStore } from '@general/stores/sound-effect.store';
 import { QueryRequest } from '@shared/models/request.model';
 import { SoundEffect } from '@shared/models/sound-effect.model';
@@ -15,8 +16,6 @@ import { SelectSoundEffectsSelection } from './select-sound-effects-modal.types'
 import { FormsModule } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { SoundEffectsDisplayComponent } from '../../components/sound-effects-display/sound-effects-display.component';
-import { AudioPlayerService } from '../../../../services/audio-player.service';
-import { soundEffectToTrack } from '@general/utils/sound-effect-to-track';
 import { SignalPaginationService } from '@general/services/signal-pagination.service';
 import {
   DEFAULT_PAGE_SIZE,
@@ -25,7 +24,12 @@ import {
 } from '../../../../models/pagination.model';
 import { PageEvent } from '@angular/material/paginator';
 import { SoundEffectsPlayerService } from '../../../../services/sound-effects-player.service';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, take } from 'rxjs';
+import { UiPreferencesApiService } from '@general';
+import {
+  UiPreferences,
+  UiPreferencesKey,
+} from '@shared/models/ui-preferences.model';
 
 @Component({
   selector: 'app-select-sound-effects-modal',
@@ -41,6 +45,7 @@ export class SelectSoundEffectsModalComponent implements OnDestroy {
   readonly dialogRef =
     inject<MatDialogRef<SelectSoundEffectsSelection>>(MatDialogRef);
   readonly data = inject<SelectSoundEffectsSelection>(MAT_DIALOG_DATA);
+  readonly uiPreferencesService = inject(UiPreferencesApiService);
 
   readonly paginationService!: SignalPaginationService<SoundEffect>;
 
@@ -60,6 +65,15 @@ export class SelectSoundEffectsModalComponent implements OnDestroy {
   }));
 
   readonly loading = this.soundEffectStore.loading;
+  readonly uiPreferences = toSignal(
+    this.uiPreferencesService
+      .getUiPreferences(UiPreferencesKey.SOUND_EFFECTS_SELECTION_MODAL)
+      .pipe(take(1)),
+    { initialValue: {} as UiPreferences }
+  );
+  readonly initialPageSize = computed(
+    () => this.uiPreferences().pageSize ?? DEFAULT_PAGE_SIZE
+  );
 
   readonly selection = signal<SoundEffect[]>([]);
   readonly selectAllState = signal<'checked' | 'unchecked' | 'indeterminate'>(
@@ -87,7 +101,14 @@ export class SelectSoundEffectsModalComponent implements OnDestroy {
     }
 
     this.paginationService = SignalPaginationService.create(this.soundEffects);
-    this.paginationService.pageSize.set(DEFAULT_PAGE_SIZE);
+    this.paginationService.pageSize.set(this.initialPageSize());
+    effect(() => {
+      const pageSize = this.initialPageSize();
+      if (this.paginationService.pageSize() === pageSize) {
+        return;
+      }
+      this.paginationService.pageSize.set(pageSize);
+    });
     effect(() => {
       if (this.loading()) {
         this.paginationService.resetPage();
@@ -158,5 +179,15 @@ export class SelectSoundEffectsModalComponent implements OnDestroy {
   protected updatePaginationPage(event: PageEvent) {
     this.paginationService.pageSize.set(event.pageSize);
     this.paginationService.goToPage(event.pageIndex);
+    this.uiPreferencesService
+      .patchUiPreferences(
+        UiPreferencesKey.SOUND_EFFECTS_SELECTION_MODAL,
+        {
+          pageSize: event.pageSize,
+        },
+        false
+      )
+      .pipe(take(1))
+      .subscribe();
   }
 }

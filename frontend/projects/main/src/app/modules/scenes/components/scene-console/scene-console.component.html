@@ -117,11 +117,13 @@
             [showFilters]="false"
             [showActionsColumn]="true"
             [actionsMenuConfig]="trackGridActions"
+            [initialPageSize]="initialPageSize()"
             [noDataText]="noPlaylistText()"
             [highlightContext]="trackHighlightContext()"
             (queryChange)="trackQueryChange.emit($event)"
             (playTrack)="playTrack.emit($event)"
             (pauseTrack)="pauseTrack.emit()"
+            (pageSizeChange)="pageSizeChange.emit($event)"
           ></app-songs-table>
           @if (!playlist()) {
             <button

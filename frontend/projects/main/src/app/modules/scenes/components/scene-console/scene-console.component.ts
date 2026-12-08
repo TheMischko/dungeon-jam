@@ -33,6 +33,7 @@ import { ReturnBackButtonComponent } from '../../../../components/return-back-bu
 import { NoHistoryNavigation } from '../../../../components/return-back-button/return-back-button.types';
 import { RedirectService } from '@general';
 import { RedirectPath } from '@shared/models/redirect.model';
+import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
 
 @Component({
   selector: 'app-scene-console',
@@ -75,6 +76,7 @@ export class SceneConsoleComponent {
   readonly viewMode = input<boolean>(false);
   readonly initContentHidden = input<boolean>(false);
   readonly trackHighlightContext = input<TrackHighlightContext>();
+  readonly initialPageSize = input<number>(DEFAULT_PAGE_SIZE);
 
   readonly playScene = output<void>();
   readonly pauseScene = output<void>();
@@ -95,6 +97,7 @@ export class SceneConsoleComponent {
   readonly includeChildrenToggle = output<boolean>();
   readonly assignPlaylist = output<void>();
   readonly navigateToPlaylist = output<void>();
+  readonly pageSizeChange = output<number>();
 
   protected navigateToScene(sceneId: string): void {
     this.redirectService.triggerRedirect({

@@ -52,7 +52,9 @@
     [showFilters]="false"
     [playingTrackId]="playingTrackId()"
     [actionsMenuConfig]="songsTableActions()"
+    [initialPageSize]="initialPageSize()"
     (playTrack)="playTrack.emit($event)"
     (pauseTrack)="pauseTrack.emit()"
+    (pageSizeChange)="pageSizeChange.emit($event)"
   ></app-songs-table>
 </div>

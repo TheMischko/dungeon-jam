@@ -16,8 +16,15 @@ export class UiPreferencesApiService {
 
   public getUiPreferences(key: UiPreferencesKey): Observable<UiPreferences> {
     const response = new Subject<UiPreferences>();
+    const api = this.window.UI_PREFERENCES_API;
 
-    this.window.UI_PREFERENCES_API.getUiPreferences(key)
+    if (!api?.getUiPreferences) {
+      response.next({} as UiPreferences);
+      response.complete();
+      return response.asObservable();
+    }
+
+    api.getUiPreferences(key)
       .then((preferences) => {
         response.next(preferences);
         response.complete();
@@ -32,8 +39,15 @@ export class UiPreferencesApiService {
 
   public updateUiPreferences(request: UiPreferencesUpdateData): Observable<void> {
     const response = new Subject<void>();
+    const api = this.window.UI_PREFERENCES_API;
 
-    this.window.UI_PREFERENCES_API.updateUiPreferences(request)
+    if (!api?.updateUiPreferences) {
+      response.next();
+      response.complete();
+      return response.asObservable();
+    }
+
+    api.updateUiPreferences(request)
       .then(() => {
         response.next();
         response.complete();
