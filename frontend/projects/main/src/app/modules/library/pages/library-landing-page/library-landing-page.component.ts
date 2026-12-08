@@ -74,7 +74,7 @@ export class LibraryLandingPageComponent implements OnInit {
 
   readonly initialUiPreferences = toSignal(
     this.uiPreferencesService
-      .getUiPreferences(UiPreferencesKey.Library)
+      .getUiPreferences(UiPreferencesKey.LIBRARY)
       .pipe(take(1)),
     { initialValue: {} as UiPreferences }
   );
@@ -245,7 +245,7 @@ export class LibraryLandingPageComponent implements OnInit {
   protected storePageSize(pageSize: number) {
     this.uiPreferencesService
       .patchUiPreferences(
-        UiPreferencesKey.Library,
+        UiPreferencesKey.LIBRARY,
         {
           pageSize,
         },

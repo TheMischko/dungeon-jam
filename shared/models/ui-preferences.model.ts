@@ -3,7 +3,8 @@ export interface UiPreferences {
 }
 
 export enum UiPreferencesKey {
-  Library = 'library',
+  LIBRARY = 'library',
+  PLAYLIST_DETAIL = 'playlist-detail',
 }
 
 export type UiPreferencesData = Record<UiPreferencesKey, UiPreferences>;
