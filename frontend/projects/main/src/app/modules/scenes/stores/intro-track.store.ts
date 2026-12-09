@@ -2,8 +2,21 @@ import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { inject } from '@angular/core';
 import { TrackService } from '../../../services/track.service';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { filter, forkJoin, map, pipe, switchMap, tap } from 'rxjs';
-import { removeAllEntities, withEntities } from '@ngrx/signals/entities';
+import {
+  catchError,
+  filter,
+  forkJoin,
+  map,
+  of,
+  pipe,
+  switchMap,
+  tap,
+} from 'rxjs';
+import {
+  removeAllEntities,
+  setAllEntities,
+  withEntities,
+} from '@ngrx/signals/entities';
 import { Track } from '@shared/models/track.model';
 import { Scene } from '@shared/models/scene.model';
 
@@ -27,17 +40,19 @@ export const IntroTrackStore = signalStore(
           patchState(store, { loading: false }, removeAllEntities());
         }),
         filter(
-          (scene) => !!scene.introTracks && scene.introTracks.length !== 0
+          (scene) =>
+            scene.introTrackIds !== undefined &&
+            scene.introTrackIds.length !== 0
         ),
         tap(() => {
           patchState(store, { loading: true });
         }),
         switchMap((scene) => {
-          const trackRequests = scene.introTracks!.map((trackId) =>
+          const trackRequests = scene.introTrackIds!.map((trackId) =>
             trackService.getTrackById(trackId)
           );
 
-          const orderMap = scene.introTracks!.reduce(
+          const orderMap = scene.introTrackIds!.reduce(
             (map, trackId, index) => {
               return {
                 ...map,
@@ -56,6 +71,17 @@ export const IntroTrackStore = signalStore(
                   const orderB = orderMap[b.id] ?? Number.MAX_SAFE_INTEGER;
                   return orderA - orderB;
                 });
+            }),
+            tap((tracks) => {
+              patchState(
+                store,
+                { loading: false },
+                setAllEntities(tracks ?? [])
+              );
+            }),
+            catchError((err) => {
+              console.error(err);
+              return of(void 0);
             })
           );
         })

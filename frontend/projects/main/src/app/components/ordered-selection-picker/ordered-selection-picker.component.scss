@@ -1,0 +1,27 @@
+@use 'typography' as typo;
+
+.content {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  padding: 1rem;
+  column-gap: 0.5rem;
+}
+
+.available-items,
+.selected-items {
+  min-width: 0;
+}
+
+.selected-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  gap: 4px;
+
+  @include typo.body2();
+
+  ::ng-deep svg[lucideIcon] {
+    margin-top: 3px;
+  }
+}

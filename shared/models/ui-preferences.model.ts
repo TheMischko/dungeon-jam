@@ -10,6 +10,7 @@ export enum UiPreferencesKey {
   SCENE_PLAYLIST_TRACKS = 'scene-playlist-tracks',
   TAG_DETAIL_TRACKS = 'tag-detail-tracks',
   PLAYLIST_TRACK_DISCOVERY = 'playlist-track-discovery',
+  SCENE_INTRO_MODAL = 'scene-intro-modal',
 }
 
 export type UiPreferencesData = Record<UiPreferencesKey, UiPreferences>;

@@ -128,6 +128,7 @@ export class DiscoverTracksModalComponent implements OnDestroy {
 
   protected async playTrack(track: Track) {
     this.trackPlayingSubscription?.unsubscribe();
+    this.audioPlayerService.stop();
     this.trackIdPlaying.set(null);
     const previewPos = track.duration <= 45 ? 10 : track.duration * 0.62;
     this.trackPlayingSubscription = this.audioPlayerService.state$

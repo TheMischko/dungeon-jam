@@ -67,6 +67,10 @@ import {
 import { take } from 'rxjs';
 import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
 import { IntroTrackStore } from '../../stores/intro-track.store';
+import {
+  TrackSelectEditorModalComponent,
+  TrackSelectEditorResult,
+} from '../../../../components/modals/track-select-editor-modal/track-select-editor-modal.component';
 
 @Component({
   selector: 'app-scene-console-smart',
@@ -101,7 +105,7 @@ export class SceneConsoleSmartComponent implements OnInit {
 
   readonly tagsMap = this.tagsStore.entityMap;
   readonly playlist = signal<Playlist | null | undefined>(undefined);
-  readonly introTracks = signal<Track[]>([]);
+  readonly introTracks = this.introTrackStore.entities;
   readonly ambience = signal<SoundEffect[]>([]);
   readonly stingers = signal<SoundEffect[]>([]);
   readonly sceneImageUrl = signal<string | undefined>(undefined);
@@ -657,6 +661,33 @@ export class SceneConsoleSmartComponent implements OnInit {
 
   protected openEditIntroTracksModal() {
     console.log('Open Intro tracks');
-    // this.dialogService.open()
+    const dialogRef = this.dialogService.open<
+      TrackSelectEditorModalComponent,
+      TrackSelectEditorResult
+    >(TrackSelectEditorModalComponent, {
+      data: {
+        selection: this.introTracks().map((track) => track.id),
+      },
+    });
+
+    dialogRef.afterClosed$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result: TrackSelectEditorResult) => {
+        if (result === undefined) {
+          return;
+        }
+
+        const scene = this.scene();
+
+        this.scenesStore.update({
+          id: scene.id,
+          introTrackIds: result.selection ?? [],
+        });
+
+        this.introTrackStore.initializeScene({
+          ...scene,
+          introTrackIds: result.selection ?? [],
+        });
+      });
   }
 }

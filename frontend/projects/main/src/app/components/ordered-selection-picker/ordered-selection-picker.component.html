@@ -1,0 +1,28 @@
+<div class="content">
+  <div class="available-items">
+    <ng-content />
+  </div>
+  <div
+    class="selected-items"
+    cdkDropList
+    (cdkDropListDropped)="reorder($event)"
+  >
+    @for (item of selection(); track trackByFn()(item)) {
+      <div
+        class="selected-item"
+        cdkDrag
+        cdkDragPreviewClass="ordered-item-drag-preview"
+        cdkDragBoundary=".selected-items"
+      >
+        <svg [lucideIcon]="DragIcon" cdkDragHandle></svg>
+        <mat-checkbox
+          class="checkbox"
+          [checked]="true"
+          (change)="unselect(item)"
+        />
+        <div class="order-number">{{ $index + 1 }}</div>
+        <div class="item-label">{{ labelFn()(item) }}</div>
+      </div>
+    }
+  </div>
+</div>
