@@ -14,6 +14,7 @@ export interface Scene {
   dateCreated: Date;
   dateUpdated: Date;
   includeChildrenTracks?: boolean;
+  introTracks?: [];
 }
 
 export interface SceneSoundEffectRef {

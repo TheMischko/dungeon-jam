@@ -76,35 +76,66 @@
       >
         <div class="music-sector">
           <div class="section-header" [class.has-controls]="!!playlist()">
-            <h2>Music</h2>
+            <div class="title-row">
+              <h2 class="title">Music</h2>
+              <div class="switcher">
+                <button
+                  aria-label="{{ IntroSwitchTooltip }}"
+                  [matTooltip]="IntroSwitchTooltip"
+                  [ngClass]="musicMode() === 'intro' ? 'active' : ''"
+                  (click)="musicModeChange.emit('intro')"
+                >
+                  Intro
+                </button>
+                <button
+                  aria-label="{{ PlaylistSwitchTooltip }}"
+                  [matTooltip]="PlaylistSwitchTooltip"
+                  [ngClass]="musicMode() === 'playlist' ? 'active' : ''"
+                  (click)="musicModeChange.emit('playlist')"
+                >
+                  Playlist
+                </button>
+              </div>
+            </div>
             <div class="header-playlist-section">
-              <div class="playlist-name">
-                @if (playlist(); as playlist) {
-                  <a
-                    class="playlist-title"
-                    (click)="navigateToPlaylist.emit()"
-                    >Playlist: {{ playlist.name }}</a
-                  >
-                  <lib-icon-button
-                    class="edit-playlist-button"
-                    size="small"
-                    [icon]="EditIcon"
-                    (clicked)="assignPlaylist.emit()"
-                  />
-                } @else {
-                  <span></span>
-                }
-              </div>
-              <div class="include-children-wrapper">
-                @if (!!playlist()?.childrenIds?.length) {
-                  <lib-switch
-                    label="Include tracks from children"
-                    size="small"
-                    [value]="scene()?.includeChildrenTracks ?? false"
-                    (valueChange)="includeChildrenToggle.emit($event)"
-                  ></lib-switch>
-                }
-              </div>
+              @if (musicMode() === 'playlist') {
+                <div class="playlist-name">
+                  @if (playlist(); as playlist) {
+                    <a
+                      class="playlist-title"
+                      (click)="navigateToPlaylist.emit()"
+                      >Playlist: {{ playlist.name }}</a
+                    >
+                    <lib-icon-button
+                      class="edit-playlist-button"
+                      size="small"
+                      [icon]="EditIcon"
+                      (clicked)="assignPlaylist.emit()"
+                    />
+                  } @else {
+                    <span></span>
+                  }
+                </div>
+                <div class="include-children-wrapper">
+                  @if (!!playlist()?.childrenIds?.length) {
+                    <lib-switch
+                      label="Include tracks from children"
+                      size="small"
+                      [value]="scene()?.includeChildrenTracks ?? false"
+                      (valueChange)="includeChildrenToggle.emit($event)"
+                    ></lib-switch>
+                  }
+                </div>
+              } @else {
+                <lib-icon-button
+                  id="intro-songs-button"
+                  [icon]="EditIcon"
+                  [label]="'Add intro tracks'"
+                  [type]="ButtonType.Flat"
+                  [size]="'regular'"
+                  (clicked)="introTracksEdit.emit()"
+                />
+              }
             </div>
           </div>
 

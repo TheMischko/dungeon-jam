@@ -22,7 +22,10 @@ import { Playlist } from '@shared/models/playlist.model';
 import { PlaylistTracksQuery, Track } from '@shared/models/track.model';
 import { SoundEffect } from '@shared/models/sound-effect.model';
 import { TagsStore } from '@general/stores/tags.store';
-import { SceneConsoleComponent } from '../scene-console/scene-console.component';
+import {
+  SceneConsoleComponent,
+  SceneMusicMode,
+} from '../scene-console/scene-console.component';
 import { ImageApiService } from '@general/services/image-api.service';
 import { ListChanged } from '@general/models/list-changed.model';
 import { ScenesStore } from '@general/stores/scenes.store';
@@ -63,6 +66,7 @@ import {
 } from '@shared/models/ui-preferences.model';
 import { take } from 'rxjs';
 import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
+import { IntroTrackStore } from '../../stores/intro-track.store';
 
 @Component({
   selector: 'app-scene-console-smart',
@@ -70,7 +74,7 @@ import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
   templateUrl: './scene-console-smart.component.html',
   styleUrl: './scene-console-smart.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [PlaylistTracksStore],
+  providers: [PlaylistTracksStore, IntroTrackStore],
 })
 export class SceneConsoleSmartComponent implements OnInit {
   readonly playlistStore = inject(PlaylistStore);
@@ -79,6 +83,7 @@ export class SceneConsoleSmartComponent implements OnInit {
   readonly tagsStore = inject(TagsStore);
   readonly imageApiService = inject(ImageApiService);
   readonly scenesStore = inject(ScenesStore);
+  readonly introTrackStore = inject(IntroTrackStore);
   readonly dialogService = inject(DialogService);
   readonly destroyRef = inject(DestroyRef);
   readonly playbackService = inject(PlaybackService);
@@ -96,6 +101,7 @@ export class SceneConsoleSmartComponent implements OnInit {
 
   readonly tagsMap = this.tagsStore.entityMap;
   readonly playlist = signal<Playlist | null | undefined>(undefined);
+  readonly introTracks = signal<Track[]>([]);
   readonly ambience = signal<SoundEffect[]>([]);
   readonly stingers = signal<SoundEffect[]>([]);
   readonly sceneImageUrl = signal<string | undefined>(undefined);
@@ -106,11 +112,16 @@ export class SceneConsoleSmartComponent implements OnInit {
     this.soundEffectsPlayerService.playingEffects$,
     { initialValue: [] }
   );
+  readonly musicMode = signal<SceneMusicMode>('playlist');
   private readonly playbackState = toSignal(this.playbackService.playback$);
 
   readonly tracks = computed<Track[]>(() => {
     if (!this.playlist()) {
       return [];
+    }
+
+    if (this.musicMode() === 'intro') {
+      return this.introTracks();
     }
 
     return this.playlistTracksStore.entities();
@@ -274,6 +285,14 @@ export class SceneConsoleSmartComponent implements OnInit {
       return () => {
         imageSub.unsubscribe();
       };
+    });
+
+    effect(() => {
+      const scene = this.scene();
+      if (!scene) {
+        return;
+      }
+      this.introTrackStore.initializeScene(scene);
     });
   }
 
@@ -630,5 +649,14 @@ export class SceneConsoleSmartComponent implements OnInit {
       )
       .pipe(take(1))
       .subscribe();
+  }
+
+  protected changeMusicMode(mode: SceneMusicMode) {
+    this.musicMode.set(mode);
+  }
+
+  protected openEditIntroTracksModal() {
+    console.log('Open Intro tracks');
+    // this.dialogService.open()
   }
 }

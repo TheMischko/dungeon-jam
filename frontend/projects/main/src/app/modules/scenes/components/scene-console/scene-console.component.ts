@@ -34,6 +34,8 @@ import { NoHistoryNavigation } from '../../../../components/return-back-button/r
 import { RedirectService } from '@general';
 import { RedirectPath } from '@shared/models/redirect.model';
 import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
+import { NgClass } from '@angular/common';
+import { MatTooltip } from '@angular/material/tooltip';
 
 @Component({
   selector: 'app-scene-console',
@@ -48,6 +50,8 @@ import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
     SwitchComponent,
     MatButton,
     ReturnBackButtonComponent,
+    NgClass,
+    MatTooltip,
   ],
   templateUrl: './scene-console.component.html',
   styleUrl: './scene-console.component.scss',
@@ -77,6 +81,7 @@ export class SceneConsoleComponent {
   readonly initContentHidden = input<boolean>(false);
   readonly trackHighlightContext = input<TrackHighlightContext>();
   readonly initialPageSize = input<number>(DEFAULT_PAGE_SIZE);
+  readonly musicMode = input<SceneMusicMode>('playlist');
 
   readonly playScene = output<void>();
   readonly pauseScene = output<void>();
@@ -98,6 +103,13 @@ export class SceneConsoleComponent {
   readonly assignPlaylist = output<void>();
   readonly navigateToPlaylist = output<void>();
   readonly pageSizeChange = output<number>();
+  readonly musicModeChange = output<SceneMusicMode>();
+  readonly introTracksEdit = output<void>();
+
+  protected IntroSwitchTooltip =
+    'Switches music grid into Intro songs collection.';
+  protected PlaylistSwitchTooltip =
+    'Switches music grid into Playlist songs collection.';
 
   protected navigateToScene(sceneId: string): void {
     this.redirectService.triggerRedirect({
@@ -208,3 +220,5 @@ export class SceneConsoleComponent {
     this.hiddenContent.update((current) => !current);
   }
 }
+
+export type SceneMusicMode = 'playlist' | 'intro';

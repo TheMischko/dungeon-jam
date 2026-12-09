@@ -99,10 +99,44 @@
     flex-direction: column;
     gap: 0.5rem;
     z-index: 2;
+    min-height: 52px;
+
+    #intro-songs-button {
+      margin-top: 1rem;
+    }
   }
 
-  h2 {
-    margin: 0;
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+
+    .title {
+      @include typo.h3();
+      margin: 0;
+    }
+
+    .switcher {
+      display: flex;
+      & :first-child {
+        border-right: 1px solid col.$transparent-light;
+      }
+      button {
+        @include typo.body2();
+        padding: 0 0.25rem;
+        color: col.$transparent-light;
+        border: none;
+        background: none;
+        margin: 0;
+        cursor: pointer;
+        transition: color ease-out 0.1s;
+
+        &.active {
+          color: col.$text-main;
+        }
+      }
+    }
   }
 
   .include-children-wrapper {
@@ -141,7 +175,7 @@
     align-items: center;
     gap: 0.25rem;
 
-    .playlist-title{
+    .playlist-title {
       cursor: pointer;
     }
 
