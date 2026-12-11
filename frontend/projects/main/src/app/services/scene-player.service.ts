@@ -6,7 +6,16 @@ import { TrackService } from './track.service';
 import { SoundEffectStore } from '@general/stores/sound-effect.store';
 import { Scene, SceneSoundEffectRef } from '@shared/models/scene.model';
 import { SoundEffect } from '@shared/models/sound-effect.model';
-import { EMPTY, firstValueFrom, from, map, Observable, of, switchMap } from 'rxjs';
+import {
+  EMPTY,
+  firstValueFrom,
+  forkJoin,
+  from,
+  map,
+  Observable,
+  of,
+  switchMap,
+} from 'rxjs';
 import { Track } from '@shared/models/track.model';
 import { ToastService } from '@general/services/toast.service';
 import { ToastType } from '@general/models/toast.model';
@@ -57,7 +66,17 @@ export class ScenePlayerService {
     if (!scene.playlistId) {
       if (ambience.length) {
         console.warn(`Scene with ID ${sceneId} has no tracks.`);
-        return this.playSceneWithData(scene, [], ambience, sessionId);
+        return this.loadIntroTracks(scene).pipe(
+          switchMap((introTracks) => {
+            return this.playSceneWithData(
+              scene,
+              [],
+              introTracks,
+              ambience,
+              sessionId
+            );
+          })
+        );
       }
       this.toastService.createToast(
         'Play error',
@@ -75,7 +94,21 @@ export class ScenePlayerService {
       })
       .pipe(
         switchMap((tracks) => {
-          return this.playSceneWithData(scene, tracks, ambience, sessionId);
+          return this.loadIntroTracks(scene).pipe(
+            map((introTracks) => ({
+              tracks,
+              introTracks,
+            }))
+          );
+        }),
+        switchMap((data: { tracks: Track[]; introTracks: Track[] }) => {
+          return this.playSceneWithData(
+            scene,
+            data.tracks,
+            data.introTracks,
+            ambience,
+            sessionId
+          );
         }),
         map(() => void 0)
       );
@@ -84,6 +117,7 @@ export class ScenePlayerService {
   public playSceneWithData(
     scene: Scene,
     tracks: Track[],
+    introTracks: Track[],
     ambience: SoundEffect[],
     sessionId?: string
   ): Observable<void> {
@@ -98,12 +132,11 @@ export class ScenePlayerService {
     this.playingScene.set(scene);
 
     return from(
-      tracks.length > 0
-        ? this.playbackService.playTracks(
-            tracks,
-            this.getPlayMetadata(scene, sessionId)
-          )
-        : of(void 0)
+      this.playbackService.playTracksWithIntro(
+        introTracks,
+        tracks,
+        this.getPlayMetadata(scene, sessionId)
+      )
     ).pipe(
       switchMap(() =>
         !!ambience?.length ? from(this.playAmbience(ambience)) : of(void 0)
@@ -178,5 +211,21 @@ export class ScenePlayerService {
       sceneId: scene.id,
       ...(sessionId && { sessionId }),
     };
+  }
+
+  private loadIntroTracks(scene: Scene): Observable<Track[]> {
+    if (scene.introTrackIds === undefined || scene.introTrackIds.length === 0) {
+      return of([]);
+    }
+
+    const requests = scene.introTrackIds.map((trackId) =>
+      this.trackService.getTrackById(trackId)
+    );
+
+    return forkJoin(requests).pipe(
+      map((tracks) => {
+        return tracks.filter((track) => track !== null);
+      })
+    );
   }
 }

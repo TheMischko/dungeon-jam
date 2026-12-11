@@ -414,6 +414,7 @@ export class SceneConsoleSmartComponent implements OnInit {
       .playSceneWithData(
         scene,
         this.tracks(),
+        this.introTracks(),
         this.ambience(),
         this.sessionId()
       )
