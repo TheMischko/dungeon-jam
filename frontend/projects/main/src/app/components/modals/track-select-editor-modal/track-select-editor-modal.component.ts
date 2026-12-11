@@ -54,6 +54,8 @@ export class TrackSelectEditorModalComponent {
     () => this.uiPreferences().pageSize ?? DEFAULT_PAGE_SIZE
   );
 
+  private selectionInitialized: boolean = false;
+
   constructor() {
     this.uiPreferencesService
       .getUiPreferences(UiPreferencesKey.SCENE_INTRO_MODAL)
@@ -74,6 +76,7 @@ export class TrackSelectEditorModalComponent {
         .subscribe((tracks) => {
           this.tracks.set(tracks);
           this.tracksLoading.set(false);
+          this.initializeSelection(tracks);
         });
     });
   }
@@ -125,6 +128,19 @@ export class TrackSelectEditorModalComponent {
       )
       .pipe(take(1))
       .subscribe();
+  }
+
+  private initializeSelection(tracks: Track[]): void {
+    if (this.selectionInitialized) {
+      return;
+    }
+
+    const trackMap = new Map(tracks.map((track) => [track.id, track]));
+    const selectedTracks = this.data.selection
+      .map((id) => trackMap.get(id))
+      .filter((track) => track !== undefined);
+
+    this.selection.set(selectedTracks);
   }
 }
 
