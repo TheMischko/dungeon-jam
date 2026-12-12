@@ -130,9 +130,9 @@
                 <lib-icon-button
                   id="intro-songs-button"
                   [icon]="EditIcon"
-                  [label]="'Add intro tracks'"
+                  [label]="introTracksBtnText()"
                   [type]="ButtonType.Flat"
-                  [size]="'regular'"
+                  [size]="'small'"
                   (clicked)="introTracksEdit.emit()"
                 />
               }

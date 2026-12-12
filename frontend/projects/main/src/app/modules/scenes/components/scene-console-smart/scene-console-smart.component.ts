@@ -661,7 +661,6 @@ export class SceneConsoleSmartComponent implements OnInit {
   }
 
   protected openEditIntroTracksModal() {
-    console.log('Open Intro tracks');
     const dialogRef = this.dialogService.open<
       TrackSelectEditorModalComponent,
       TrackSelectEditorResult

@@ -82,6 +82,7 @@ export class SceneConsoleComponent {
   readonly trackHighlightContext = input<TrackHighlightContext>();
   readonly initialPageSize = input<number>(DEFAULT_PAGE_SIZE);
   readonly musicMode = input<SceneMusicMode>('playlist');
+  readonly hasIntroTracks = input<boolean>(false);
 
   readonly playScene = output<void>();
   readonly pauseScene = output<void>();
@@ -199,6 +200,13 @@ export class SceneConsoleComponent {
     }
 
     return 'No playlist data available.';
+  });
+
+  readonly introTracksBtnText = computed(() => {
+    if (this.hasIntroTracks()) {
+      return 'Edit intro tracks';
+    }
+    return 'Add intro tracks';
   });
 
   constructor() {
