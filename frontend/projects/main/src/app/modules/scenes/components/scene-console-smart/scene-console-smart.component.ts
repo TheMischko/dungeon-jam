@@ -37,7 +37,7 @@ import {
   toObservable,
   toSignal,
 } from '@angular/core/rxjs-interop';
-import { debounceTime, map, Observable, of } from 'rxjs';
+import { combineLatest, debounceTime, map, Observable, of } from 'rxjs';
 import { SoundEffectVolumeChange } from '../../../../models/sound-effect.model';
 import { PlaybackService } from '../../../../services/playback.service';
 import { SoundEffectsPlayerService } from '../../../../services/sound-effects-player.service';
@@ -71,6 +71,7 @@ import {
   TrackSelectEditorModalComponent,
   TrackSelectEditorResult,
 } from '../../../../components/modals/track-select-editor-modal/track-select-editor-modal.component';
+import { TrackHighlightService } from '../../../../services/track-highlight.service';
 
 @Component({
   selector: 'app-scene-console-smart',
@@ -95,6 +96,7 @@ export class SceneConsoleSmartComponent implements OnInit {
   readonly scenePlayerService = inject(ScenePlayerService);
   readonly redirectService = inject(RedirectService);
   readonly uiPreferencesService = inject(UiPreferencesApiService);
+  readonly trackHighlightService = inject(TrackHighlightService);
 
   readonly scene = input.required<Scene>();
   readonly viewMode = input<boolean>(false);
@@ -297,6 +299,36 @@ export class SceneConsoleSmartComponent implements OnInit {
         return;
       }
       this.introTrackStore.initializeScene(scene);
+    });
+
+    effect((onCleanup) => {
+      const highlightContext = this.trackHighlightContext();
+      const highlightSub = combineLatest([
+        this.trackHighlightService.listenForHighlightedTrack(highlightContext),
+        this.playbackService.playback$,
+      ]).subscribe((values) => {
+        const [trackId, playback] = values;
+        if (!trackId) {
+          return;
+        }
+        const introTracks = this.introTracks();
+        const playlistTracks = this.playlistTracksStore.entities();
+        const isIntroTrack = introTracks.some((track) => track.id === trackId);
+        if (playback.currentTrackIsInjected && isIntroTrack) {
+          this.musicMode.set('intro');
+          return;
+        }
+        const isPlaylistTrack = playlistTracks.some(
+          (track) => track.id === trackId
+        );
+        if (isPlaylistTrack) {
+          this.musicMode.set('playlist');
+        }
+      });
+
+      onCleanup(() => {
+        highlightSub.unsubscribe();
+      });
     });
   }
 
