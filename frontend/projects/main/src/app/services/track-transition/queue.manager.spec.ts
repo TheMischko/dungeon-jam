@@ -124,4 +124,44 @@ describe('QueueManager', () => {
     ]);
     expect(manager.peekNext()?.id).toBe('track-2');
   });
+
+  it('starts from first playlist track after injected intros are consumed', () => {
+    manager.setShuffle(false);
+
+    const introTrack = tracks[8];
+    const playlistTracks = [tracks[0], tracks[1], tracks[2]];
+
+    manager.setQueue([]);
+    manager.injectNextTrack(introTrack);
+    manager.setQueue(playlistTracks, undefined, true);
+
+    const firstPlayed = manager.advanceNext();
+    const secondPlayed = manager.advanceNext();
+
+    expect(firstPlayed?.id).toBe(introTrack.id);
+    expect(secondPlayed?.id).toBe(playlistTracks[0].id);
+  });
+
+  it('does not include injected intro tracks in history', () => {
+    manager.setShuffle(false);
+
+    const introTrack = tracks[8];
+    const playlistTracks = [tracks[0], tracks[1]];
+
+    manager.setQueue([]);
+    manager.injectNextTrack(introTrack);
+    manager.setQueue(playlistTracks, undefined, true);
+
+    manager.advanceNext(); // intro
+    const firstPlaylistTrack = manager.advanceNext();
+    expect(firstPlaylistTrack?.id).toBe(playlistTracks[0].id);
+
+    manager.advanceNext(firstPlaylistTrack); // move to second playlist track
+
+    const prevTrack = manager.advancePrev();
+    const noMoreHistory = manager.advancePrev();
+
+    expect(prevTrack?.id).toBe(playlistTracks[0].id);
+    expect(noMoreHistory).toBeUndefined();
+  });
 });

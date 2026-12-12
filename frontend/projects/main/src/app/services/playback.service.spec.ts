@@ -121,4 +121,90 @@ describe('PlaybackService', () => {
     expect(state.queue).toEqual([]);
     expect(state.currentTrack?.id).toBe(sampleTrack.id);
   });
+
+  it('plays injected intro tracks before playlist tracks in playTracksWithIntro', async () => {
+    const introTrack: Track = {
+      id: 'intro-1',
+      name: 'Intro 1',
+      url: '/intro-1.mp3',
+      duration: 30,
+    };
+    const track2: Track = {
+      id: 'track-2',
+      name: 'Track 2',
+      url: '/track-2.mp3',
+      duration: 90,
+    };
+
+    await service.playTracksWithIntro([introTrack], [sampleTrack, track2], {
+      sceneId: 'scene-1',
+    });
+
+    expect(mockTransitionService.play).toHaveBeenCalledWith(introTrack);
+
+    const state = await firstValueFrom(service.playback$);
+    expect(state.currentTrack?.id).toBe(introTrack.id);
+    expect(state.currentTrackIsInjected).toBe(true);
+    expect(state.queue.map((item) => item.track.id)).toEqual([
+      sampleTrack.id,
+      track2.id,
+    ]);
+  });
+
+  it('does not skip first playlist track after intro sequence finishes', async () => {
+    const introTrack1: Track = {
+      id: 'intro-1',
+      name: 'Intro 1',
+      url: '/intro-1.mp3',
+      duration: 30,
+    };
+    const introTrack2: Track = {
+      id: 'intro-2',
+      name: 'Intro 2',
+      url: '/intro-2.mp3',
+      duration: 40,
+    };
+    const track2: Track = {
+      id: 'track-2',
+      name: 'Track 2',
+      url: '/track-2.mp3',
+      duration: 90,
+    };
+
+    await service.playTracksWithIntro(
+      [introTrack1, introTrack2],
+      [sampleTrack, track2],
+      { sceneId: 'scene-1' }
+    );
+
+    await service.playNext(); // intro-2
+    await service.playNext(); // should become sampleTrack, not track2
+
+    expect(mockTransitionService.play).toHaveBeenNthCalledWith(3, sampleTrack);
+  });
+
+  it('keeps intro tracks out of previous-track history', async () => {
+    const introTrack: Track = {
+      id: 'intro-1',
+      name: 'Intro 1',
+      url: '/intro-1.mp3',
+      duration: 30,
+    };
+    const track2: Track = {
+      id: 'track-2',
+      name: 'Track 2',
+      url: '/track-2.mp3',
+      duration: 90,
+    };
+
+    await service.playTracksWithIntro([introTrack], [sampleTrack, track2], {
+      sceneId: 'scene-1',
+    });
+
+    await service.playNext(); // sampleTrack
+    await service.playNext(); // track2; sampleTrack enters history
+    await service.playPrev(); // should go back to sampleTrack (not introTrack)
+
+    expect(mockTransitionService.play).toHaveBeenLastCalledWith(sampleTrack);
+  });
 });

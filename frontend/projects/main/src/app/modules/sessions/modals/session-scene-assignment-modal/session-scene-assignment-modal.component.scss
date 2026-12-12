@@ -5,3 +5,8 @@
   display: flex;
   width: 875px;
 }
+
+::ng-deep app-ordered-selection-picker app-scenes-grid-smart {
+  display: block;
+  margin-top: -1.5rem;
+}

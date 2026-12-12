@@ -171,6 +171,28 @@ export class PlaybackService {
     }
   }
 
+  async playTracksWithIntro(
+    introTracks: Track[],
+    trackList: Track[],
+    metadata?: PlayMetadata
+  ): Promise<void> {
+    if (trackList.length === 0 && introTracks.length === 0) {
+      return;
+    }
+
+    this.queueManager.setQueue([]);
+    introTracks.forEach((introTrack) =>
+      this.queueManager.injectNextTrack(introTrack)
+    );
+    this.queueManager.setQueue(trackList, undefined, true);
+    const firstTrack = this.queueManager.advanceNext();
+
+    if (firstTrack) {
+      await this.trackTransitionService.play(firstTrack);
+      this.metadata.next(metadata ?? {});
+    }
+  }
+
   async replaceQueue(tracks: Track[], metadata?: PlayMetadata) {
     this.trackTransitionService.nextTrack.getValue()?.dispose();
     this.trackTransitionService.nextTrack.next(undefined);

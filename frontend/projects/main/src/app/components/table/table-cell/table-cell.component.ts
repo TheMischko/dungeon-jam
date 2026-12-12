@@ -5,10 +5,11 @@ import {
   input,
 } from '@angular/core';
 import { BaseTableColumnConfiguration } from '../../../models/table.model';
+import { MatTooltip } from '@angular/material/tooltip';
 
 @Component({
   selector: 'app-table-cell',
-  imports: [],
+  imports: [MatTooltip],
   templateUrl: './table-cell.component.html',
   styleUrl: './table-cell.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -24,5 +25,13 @@ export class TableCellComponent<T> {
       return customValueFn(this.item());
     }
     return this.item()[this.columnKey()];
+  });
+
+  readonly title = computed(() => {
+    const value = this.cellValue();
+    if (typeof value === 'string' && value.length > 50) {
+      return value;
+    }
+    return null;
   });
 }
