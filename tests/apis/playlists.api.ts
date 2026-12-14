@@ -25,3 +25,9 @@ export async function addTracksToPlaylists(
   }, data);
 }
 
+
+export async function getPlaylists(page: Page): Promise<Playlist[]> {
+  return await page.evaluate(async () => {
+    return await (window as any).PLAYLIST_API.getAllPlaylists({});
+  });
+}

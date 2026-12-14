@@ -22,3 +22,9 @@ export async function updateScene(
     return await (window as any).SCENE_API.updateScene(sceneData);
   }, scene);
 }
+
+export async function getScenes(page: Page): Promise<Scene[]> {
+  return await page.evaluate(async () => {
+    return await (window as any).SCENE_API.getAllScenes({});
+  });
+}

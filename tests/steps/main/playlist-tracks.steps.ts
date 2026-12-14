@@ -31,6 +31,29 @@ export class PlaylistTracksSteps extends BaseSteps {
     await this.page.selectTrackInModal(title);
   }
 
+  @when('the user unselects the track {string} in the select tracks modal')
+  async unselectTrackInModal(title: string): Promise<void> {
+    await this.page.unselectTrackInModal(title);
+  }
+
+  @then('the select tracks modal should list selected tracks in order {string}')
+  async assertSelectedTracksInModal(commaSeparated: string): Promise<void> {
+    const expected = commaSeparated
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    await expect
+      .poll(async () => await this.page.getSelectedTrackTitlesInModal(), {
+        timeout: 10000,
+      })
+      .toEqual(expected);
+  }
+
+  @when('the user cancels the select tracks modal')
+  async cancelSelectTracksModal(): Promise<void> {
+    await this.page.clickCancelInModal();
+  }
+
   @when('the user clicks save in the select tracks modal')
   async clickSaveInModal(): Promise<void> {
     await this.page.clickSaveInModal();

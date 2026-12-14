@@ -180,6 +180,10 @@ export class PlaybackService {
       return;
     }
 
+    if (introTracks.length === 0) {
+      return this.playTracks(trackList, metadata);
+    }
+
     this.queueManager.setQueue([]);
     introTracks.forEach((introTrack) =>
       this.queueManager.injectNextTrack(introTrack)

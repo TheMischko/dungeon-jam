@@ -28,6 +28,15 @@ export class ScenesSessionsSelectors {
   static readonly SCENE_CONSOLE_TRACK_ROW = (title: string) =>
     `app-scene-console mat-row:has-text("${title}")`;
 
+  static readonly SCENE_CONSOLE_TRACK_TITLES =
+    'app-scene-console app-songs-table mat-row .mat-column-name';
+  static readonly SCENE_CONSOLE_MUSIC_MODE_BUTTON = (mode: string) =>
+    `app-scene-console .switcher button:has-text("${mode}")`;
+  static readonly SCENE_CONSOLE_INTRO_TRACKS_BUTTON =
+    'app-scene-console #intro-songs-button button';
+  static readonly SCENE_CONSOLE_PLAY_BUTTON =
+    'app-scene-console lib-play-pause-button button';
+
   static readonly SESSION_EDIT_SCENES_BUTTON = 'button:has-text("Edit scenes")';
   static readonly SESSION_SCENE_ASSIGNMENT_MODAL =
     'app-session-scene-assignment-modal';

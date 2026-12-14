@@ -28,6 +28,31 @@ export class PlaylistTracksPage extends BaseMainPage {
     await row.locator('mat-checkbox').click();
   }
 
+  async unselectTrackInModal(title: string): Promise<void> {
+    const checkbox = this.page
+      .locator(PlaylistTracksSelectors.MODAL_SELECTED_ITEM_CHECKBOX(title))
+      .first();
+    await checkbox.waitFor({ state: 'visible' });
+    await checkbox.click();
+  }
+
+  async getSelectedTrackTitlesInModal(): Promise<string[]> {
+    const titles = await this.page
+      .locator(PlaylistTracksSelectors.MODAL_SELECTED_ITEM_LABELS)
+      .allInnerTexts();
+    return titles.map((t) => t.trim());
+  }
+
+  async clickCancelInModal(): Promise<void> {
+    await this.page.locator(PlaylistTracksSelectors.MODAL_CANCEL_BUTTON).click();
+    await this.page
+      .locator(
+        PlaylistTracksSelectors.MODAL_OVERLAY + ' .mat-mdc-dialog-container'
+      )
+      .waitFor({ state: 'detached', timeout: 5000 })
+      .catch(() => {});
+  }
+
   async clickSaveInModal(): Promise<void> {
     await this.page.locator(PlaylistTracksSelectors.MODAL_SAVE_BUTTON).click();
     await this.page

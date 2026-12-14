@@ -151,6 +151,14 @@ describe('PlaybackService', () => {
     ]);
   });
 
+  it('plays the first playlist track when there are no intro tracks', async () => {
+    await service.playTracksWithIntro([], [sampleTrack], {
+      sceneId: 'scene-1',
+    });
+
+    expect(mockTransitionService.play).toHaveBeenCalledWith(sampleTrack);
+  });
+
   it('does not skip first playlist track after intro sequence finishes', async () => {
     const introTrack1: Track = {
       id: 'intro-1',

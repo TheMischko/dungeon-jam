@@ -123,6 +123,12 @@ export class PlaybackAudioSteps extends BaseSteps {
     await playerPage.clickPlayPause(true);
   }
 
+  @when('the user clicks the active track name in the player')
+  async clickActiveTrackName(): Promise<void> {
+    const playerPage = new PlayerPage(this.context);
+    await playerPage.getActiveTrackNameLocator().click();
+  }
+
   @when('the user clicks next track in the player')
   async clickNextInPlayer(): Promise<void> {
     const playerPage = new PlayerPage(this.context);
