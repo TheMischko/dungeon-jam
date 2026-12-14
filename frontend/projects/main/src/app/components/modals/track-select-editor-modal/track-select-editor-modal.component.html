@@ -1,0 +1,33 @@
+<div class="wrapper">
+  <div class="header">
+    <h1>{{ data.title ?? 'Select tracks' }}</h1>
+  </div>
+
+  <app-ordered-selection-picker [(selection)]="selection">
+    <app-songs-table
+      class="table"
+      [tracks]="tracks()"
+      [selection]="true"
+      [initialSelection]="selection()"
+      [initialPageSize]="initialPageSize()"
+      [showPlayWithSelection]="true"
+      [loading]="tracksLoading()"
+      [showActionsColumn]="false"
+      [playingTrackId]="trackIdPlaying()"
+      [hiddenColumns]="['duration']"
+      [initialQuery]="tracksQuery()"
+      (queryChange)="tracksQuery.set($event)"
+      (selectionChange)="selection.set($event)"
+      (playTrack)="playTrack($event)"
+      (pauseTrack)="pauseTrack()"
+      (pageSizeChange)="updatePageSize($event)"
+    ></app-songs-table>
+  </app-ordered-selection-picker>
+
+  <div class="footer">
+    <div class="buttons">
+      <button mat-flat-button (click)="save()">Save</button>
+      <button mat-flat-button (click)="cancel()" color="neutral">Cancel</button>
+    </div>
+  </div>
+</div>

@@ -5,8 +5,9 @@ import { TestContext } from '../../context/context';
 import { BaseSteps } from '../base.steps';
 import { ScenesSessionsPage } from '../../pages/main/scenes-sessions.page';
 import { ScenesSessionsSelectors } from '../../selectors/main/scenes-sessions.selectors';
-import { createPlaylist } from '../../apis/playlists.api';
-import { createScene } from '../../apis/scenes.api';
+import { createPlaylist, getPlaylists } from '../../apis/playlists.api';
+import { createScene, getScenes, updateScene } from '../../apis/scenes.api';
+import { getTracks } from '../../apis/tracks.api';
 import { createSession, updateSession } from '../../apis/sessions.api';
 
 @binding([TestContext])
@@ -267,5 +268,96 @@ export class ScenesSessionsSteps extends BaseSteps {
     await expect(this.page.getSessionSceneConsoles()).toHaveCount(0, {
       timeout: 10000,
     });
+  }
+
+  @given('there is a scene prepared called {string} using playlist {string}')
+  async prepareSceneWithPlaylist(
+    sceneName: string,
+    playlistName: string
+  ): Promise<void> {
+    const playlists = await getPlaylists(this.page.page);
+    const playlist = playlists.find((p) => p.name === playlistName);
+    expect(playlist, `Playlist "${playlistName}" not prepared`).toBeTruthy();
+    await createScene(this.page.page, {
+      name: sceneName,
+      playlistId: playlist!.id,
+      tags: [],
+    });
+  }
+
+  @given('the scene {string} has intro tracks {string} prepared')
+  async prepareSceneIntroTracks(
+    sceneName: string,
+    commaSeparatedTrackNames: string
+  ): Promise<void> {
+    const scenes = await getScenes(this.page.page);
+    const scene = scenes.find((s) => s.name === sceneName);
+    expect(scene, `Scene "${sceneName}" not prepared`).toBeTruthy();
+
+    const tracks = await getTracks(this.page.page);
+    const introTrackIds = commaSeparatedTrackNames
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .map((name) => {
+        const track = tracks.find((t) => t.name === name);
+        expect(track, `Track "${name}" not prepared`).toBeTruthy();
+        return track!.id;
+      });
+
+    await updateScene(this.page.page, { id: scene!.id, introTrackIds });
+  }
+
+  @when('the user switches the scene console to {string} music mode')
+  async switchSceneConsoleMusicMode(mode: string): Promise<void> {
+    await this.page.switchSceneConsoleMusicMode(mode);
+  }
+
+  @then('the scene console should be in {string} music mode')
+  async assertSceneConsoleMusicMode(mode: string): Promise<void> {
+    await expect(this.page.getSceneConsoleMusicModeButton(mode)).toHaveClass(
+      /active/,
+      { timeout: 10000 }
+    );
+  }
+
+  @when('the user opens the intro tracks editor in the scene console')
+  async openIntroTracksEditor(): Promise<void> {
+    await this.page.openIntroTracksEditor();
+  }
+
+  @then('the intro tracks button in the scene console should read {string}')
+  async assertIntroTracksButtonText(text: string): Promise<void> {
+    await expect(this.page.getSceneConsoleIntroTracksButton()).toHaveText(
+      text,
+      { timeout: 10000 }
+    );
+  }
+
+  @then('the scene console should list tracks {string} in order')
+  async assertSceneConsoleTracks(commaSeparated: string): Promise<void> {
+    const expected = commaSeparated
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    await expect
+      .poll(async () => await this.page.getSceneConsoleTrackTitles(), {
+        timeout: 10000,
+      })
+      .toEqual(expected);
+  }
+
+  @then('the scene console should list no tracks')
+  async assertSceneConsoleHasNoTracks(): Promise<void> {
+    await expect
+      .poll(async () => await this.page.getSceneConsoleTrackTitles(), {
+        timeout: 10000,
+      })
+      .toEqual([]);
+  }
+
+  @when('the user clicks play scene in the scene console')
+  async clickScenePlay(): Promise<void> {
+    await this.page.clickScenePlay();
   }
 }

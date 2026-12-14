@@ -3,15 +3,16 @@
     <h1>Select scenes for a session</h1>
   </div>
 
-  <app-session-scene-assignment-modal-content
-    [session]="session"
-    [assignedScenes]="assignedScenes()"
-    [allScenes]="allScenes()"
-    [currentSelection]="currentSelection()"
-    (selectionChanged)="updateSelection($event)"
-    (unselectScene)="unassignScene($event)"
-    (sceneMoved)="reorderScene($event)"
-  ></app-session-scene-assignment-modal-content>
+  <app-ordered-selection-picker [(selection)]="currentSelection">
+    <app-scenes-grid-smart
+      [itemPlayable]="false"
+      [itemSelectable]="true"
+      [itemDetailNavigation]="false"
+      [availableSizes]="availableSceneSizes"
+      [initialSelection]="currentSelection()"
+      (selected)="currentSelection.set($event)"
+    />
+  </app-ordered-selection-picker>
 
   <div class="footer">
     <div class="buttons">

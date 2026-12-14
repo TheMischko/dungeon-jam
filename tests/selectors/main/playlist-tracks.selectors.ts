@@ -7,6 +7,13 @@ export class PlaylistTracksSelectors {
 
   static readonly MODAL_SAVE_BUTTON = `${PlaylistTracksSelectors.MODAL_OVERLAY} button:has-text("Save")`;
 
+  static readonly MODAL_CANCEL_BUTTON = `${PlaylistTracksSelectors.MODAL_OVERLAY} button:has-text("Cancel")`;
+
+  static readonly MODAL_SELECTED_ITEM_LABELS = `${PlaylistTracksSelectors.MODAL_OVERLAY} .selected-items .item-label`;
+
+  static readonly MODAL_SELECTED_ITEM_CHECKBOX = (title: string) =>
+    `${PlaylistTracksSelectors.MODAL_OVERLAY} .selected-items .selected-item:has-text("${title}") mat-checkbox`;
+
   static readonly DETAIL_TRACK_ROW_WITH_TEXT = (title: string) =>
     `app-playlists-detail-page div.content mat-row:has-text("${title}")`;
 

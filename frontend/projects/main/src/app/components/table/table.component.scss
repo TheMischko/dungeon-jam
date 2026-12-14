@@ -26,13 +26,18 @@
     width: 100%;
 
     .selection-cell {
-      max-width: 65px;
+      max-width: 50px;
     }
+
     mat-header-cell.clickable {
       cursor: pointer;
       &:hover {
         background: rgba(0, 0, 0, 0.1);
       }
+    }
+
+    mat-cell:first-of-type, mat-header-cell:first-of-type, mat-footer-cell:first-of-type {
+      padding-left: 10px;
     }
   }
 

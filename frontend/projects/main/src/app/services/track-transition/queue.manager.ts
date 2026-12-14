@@ -115,8 +115,14 @@ export class QueueManager {
     this.isCurrentTrackInjected.next(false);
   }
 
-  setQueue(tracks: Track[], targetTrackId?: string): Track | undefined {
-    this.playNext.next([]);
+  setQueue(
+    tracks: Track[],
+    targetTrackId?: string,
+    skipClearingPlayNext?: boolean
+  ): Track | undefined {
+    if (!skipClearingPlayNext) {
+      this.playNext.next([]);
+    }
     this.history.next([]);
     this.isCurrentTrackInjected.next(false);
     this.trackList.next(tracks);
@@ -129,6 +135,15 @@ export class QueueManager {
 
     const isShuffle = this.shuffle.getValue();
 
+    // If there are PlayNext tracks in the queue, we want to play them first
+    // without skipping the first track and for that we need set startingIndex
+    // to `undefined`. If it stayed 0, the next index after the PlayNext songs
+    // would be 0+1=1, and we would lose the first track
+    const startingIndex =
+      skipClearingPlayNext && !!this.playNext.getValue()?.length
+        ? undefined
+        : 0;
+
     if (targetTrackId) {
       const targetTrack =
         tracks.find((t) => t.id === targetTrackId) ?? tracks[0];
@@ -138,12 +153,12 @@ export class QueueManager {
         : [...tracks];
       this.queue.next(newQueue);
       const targetIndex = newQueue.findIndex((t) => t.id === targetTrack.id);
-      this.currentIndex.next(targetIndex >= 0 ? targetIndex : 0);
+      this.currentIndex.next(targetIndex >= 0 ? targetIndex : startingIndex);
       return targetTrack;
     } else {
       const newQueue = isShuffle ? shuffleList(tracks) : [...tracks];
       this.queue.next(newQueue);
-      this.currentIndex.next(0);
+      this.currentIndex.next(startingIndex);
       return newQueue[0];
     }
   }

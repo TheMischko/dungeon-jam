@@ -263,4 +263,43 @@ export class ScenesSessionsPage extends BaseMainPage {
   getSceneEmptySections(): Locator {
     return this.page.locator(ScenesSessionsSelectors.SCENE_AMBIENCE_EMPTY);
   }
+
+  async getSceneConsoleTrackTitles(): Promise<string[]> {
+    const titles = await this.page
+      .locator(ScenesSessionsSelectors.SCENE_CONSOLE_TRACK_TITLES)
+      .allInnerTexts();
+    return titles.map((t) => t.trim());
+  }
+
+  async switchSceneConsoleMusicMode(mode: string): Promise<void> {
+    const btn = this.getSceneConsoleMusicModeButton(mode);
+    await btn.waitFor({ state: 'visible' });
+    await btn.click();
+  }
+
+  getSceneConsoleMusicModeButton(mode: string): Locator {
+    return this.page
+      .locator(ScenesSessionsSelectors.SCENE_CONSOLE_MUSIC_MODE_BUTTON(mode))
+      .first();
+  }
+
+  getSceneConsoleIntroTracksButton(): Locator {
+    return this.page
+      .locator(ScenesSessionsSelectors.SCENE_CONSOLE_INTRO_TRACKS_BUTTON)
+      .first();
+  }
+
+  async openIntroTracksEditor(): Promise<void> {
+    const btn = this.getSceneConsoleIntroTracksButton();
+    await btn.waitFor({ state: 'visible' });
+    await btn.click();
+  }
+
+  async clickScenePlay(): Promise<void> {
+    const btn = this.page
+      .locator(ScenesSessionsSelectors.SCENE_CONSOLE_PLAY_BUTTON)
+      .first();
+    await btn.waitFor({ state: 'visible' });
+    await btn.click();
+  }
 }

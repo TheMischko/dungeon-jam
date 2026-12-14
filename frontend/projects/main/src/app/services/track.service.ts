@@ -32,6 +32,19 @@ export class TrackService {
     return subject.asObservable();
   }
 
+  getTrackById(trackId: string): Observable<Track | null> {
+    const subject = new Subject<Track | null>();
+    this.window.TRACK_API.getTrackById(trackId)
+      .then((track) => {
+        subject.next(track);
+        subject.complete();
+      })
+      .catch((error) => {
+        subject.error(error);
+      });
+    return subject.asObservable();
+  }
+
   getTracksByPlaylist(query: PlaylistTracksQuery): Observable<Track[]> {
     const subject = new Subject<Track[]>();
     this.window.TRACK_API.getTracksByPlaylist(query)

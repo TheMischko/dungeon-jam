@@ -78,6 +78,7 @@ export class SongsTableComponent {
   readonly playingTrackId = input<string | null>();
   readonly actionsMenuConfig = input<ActionsMenuConfig<Track, Playlist>[]>([]);
   readonly selection = input<boolean>(false);
+  readonly initialSelection = input<Track[]>([]);
   readonly allSelectedState = input<'checked' | 'unchecked' | 'indeterminate'>(
     'unchecked'
   );

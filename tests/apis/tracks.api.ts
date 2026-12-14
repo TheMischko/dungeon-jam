@@ -19,3 +19,9 @@ export async function createTrack(
     data
   );
 }
+
+export async function getTracks(page: Page): Promise<Track[]> {
+  return await page.evaluate(async () => {
+    return await (window as any).TRACK_API.getAllTracks({});
+  });
+}

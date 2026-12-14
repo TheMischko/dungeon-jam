@@ -15,7 +15,7 @@ import { firstValueFrom, of } from 'rxjs';
 describe('ScenePlayerService', () => {
   let service: ScenePlayerService;
   let mockPlaybackService: {
-    playTracks: ReturnType<typeof vi.fn>;
+    playTracksWithIntro: ReturnType<typeof vi.fn>;
     clearState: ReturnType<typeof vi.fn>;
     replaceQueue: ReturnType<typeof vi.fn>;
   };
@@ -62,6 +62,18 @@ describe('ScenePlayerService', () => {
     duration: 150,
     url: 'http://test2.mp3',
   } as unknown as Track;
+  const introTrack1: Track = {
+    id: 'intro-1',
+    name: 'Intro 1',
+    duration: 20,
+    url: 'http://intro1.mp3',
+  } as unknown as Track;
+  const introTrack2: Track = {
+    id: 'intro-2',
+    name: 'Intro 2',
+    duration: 30,
+    url: 'http://intro2.mp3',
+  } as unknown as Track;
 
   const sfx1: SoundEffect = {
     id: 'sfx-1',
@@ -78,7 +90,7 @@ describe('ScenePlayerService', () => {
 
   beforeEach(() => {
     mockPlaybackService = {
-      playTracks: vi.fn().mockResolvedValue(undefined),
+      playTracksWithIntro: vi.fn().mockResolvedValue(undefined),
       clearState: vi.fn().mockResolvedValue(undefined),
       replaceQueue: vi.fn().mockResolvedValue(undefined),
     };
@@ -121,6 +133,13 @@ describe('ScenePlayerService', () => {
           provide: TrackService,
           useValue: {
             getTracksByPlaylist: vi.fn().mockReturnValue(of([track1])),
+            getTrackById: vi.fn().mockImplementation((trackId: string) => {
+              const introMap: Record<string, Track | null> = {
+                'intro-1': introTrack1,
+                'intro-2': introTrack2,
+              };
+              return of(introMap[trackId] ?? null);
+            }),
           },
         },
         {
@@ -139,9 +158,12 @@ describe('ScenePlayerService', () => {
   });
 
   it('should play tracks and ambience when playSceneWithData is called', async () => {
-    await firstValueFrom(service.playSceneWithData(scene1, [track1], [sfx1]));
+    await firstValueFrom(
+      service.playSceneWithData(scene1, [track1], [introTrack1], [sfx1])
+    );
 
-    expect(mockPlaybackService.playTracks).toHaveBeenCalledWith(
+    expect(mockPlaybackService.playTracksWithIntro).toHaveBeenCalledWith(
+      [introTrack1],
       [track1],
       expect.objectContaining({ sceneId: 'scene-1' })
     );
@@ -153,11 +175,13 @@ describe('ScenePlayerService', () => {
 
   it('should NOT clear playback state when directly switching to another scene with tracks', async () => {
     // Play scene 1 first
-    await firstValueFrom(service.playSceneWithData(scene1, [track1], [sfx1]));
+    await firstValueFrom(
+      service.playSceneWithData(scene1, [track1], [introTrack1], [sfx1])
+    );
     mockPlaybackService.clearState.mockClear();
 
     // Now switch directly to scene 2 which has tracks
-    await firstValueFrom(service.playSceneWithData(scene2, [track2], [sfx2]));
+    await firstValueFrom(service.playSceneWithData(scene2, [track2], [], [sfx2]));
 
     // Should stop scene 1 ambience
     expect(mockSoundEffectsPlayerService.stopEffect).toHaveBeenCalledWith(
@@ -165,8 +189,9 @@ describe('ScenePlayerService', () => {
     );
     // Should NOT call clearState because scene 2 has tracks to play
     expect(mockPlaybackService.clearState).not.toHaveBeenCalled();
-    // Should call playTracks for scene 2
-    expect(mockPlaybackService.playTracks).toHaveBeenCalledWith(
+    // Should call playTracksWithIntro for scene 2
+    expect(mockPlaybackService.playTracksWithIntro).toHaveBeenCalledWith(
+      [],
       [track2],
       expect.objectContaining({ sceneId: 'scene-2' })
     );
@@ -174,13 +199,42 @@ describe('ScenePlayerService', () => {
 
   it('should clear playback state when switching to a scene without tracks', async () => {
     // Play scene 1 first
-    await firstValueFrom(service.playSceneWithData(scene1, [track1], [sfx1]));
+    await firstValueFrom(
+      service.playSceneWithData(scene1, [track1], [introTrack1], [sfx1])
+    );
     mockPlaybackService.clearState.mockClear();
 
     // Now switch directly to a scene without tracks
-    await firstValueFrom(service.playSceneWithData(sceneNoTracks, [], []));
+    await firstValueFrom(service.playSceneWithData(sceneNoTracks, [], [], []));
 
     expect(mockPlaybackService.clearState).toHaveBeenCalled();
+  });
+
+  it('passes intro tracks in scene order when playScene is called', async () => {
+    const trackService = TestBed.inject(TrackService);
+    const sceneWithIntro: Scene = {
+      ...scene1,
+      introTrackIds: ['intro-2', 'intro-1'],
+    };
+    const scenesStore = TestBed.inject(ScenesStore) as {
+      entityMap: () => Record<string, Scene>;
+    };
+    vi.spyOn(scenesStore, 'entityMap').mockReturnValue({
+      'scene-1': sceneWithIntro,
+    });
+
+    await firstValueFrom(service.playScene('scene-1', 'session-1'));
+
+    expect(trackService.getTrackById).toHaveBeenNthCalledWith(1, 'intro-2');
+    expect(trackService.getTrackById).toHaveBeenNthCalledWith(2, 'intro-1');
+    expect(mockPlaybackService.playTracksWithIntro).toHaveBeenCalledWith(
+      [introTrack2, introTrack1],
+      [track1],
+      {
+        sceneId: 'scene-1',
+        sessionId: 'session-1',
+      }
+    );
   });
 
   it('should clear playback state and stop ambience when stopScene is called', () => {
