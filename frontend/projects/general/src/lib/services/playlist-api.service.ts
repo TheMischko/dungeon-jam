@@ -24,6 +24,17 @@ export class PlaylistApiService {
 
   private readonly displayOrderService = inject(DisplayOrderApiService);
 
+  onPlaylistsChanged(): Observable<void> {
+    return new Observable<void>((subscriber) => {
+      const unsubscribe = this.window.PLAYLIST_API?.onPlaylistsChanged?.(() => {
+        subscriber.next();
+      });
+      return () => {
+        unsubscribe?.();
+      };
+    });
+  }
+
   getAllPlaylists(options: QueryRequest): Observable<Playlist[]> {
     const subject = new Subject<Playlist[]>();
     this.window.PLAYLIST_API.getAllPlaylists(options)

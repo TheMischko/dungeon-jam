@@ -4,9 +4,11 @@
   [loading]="loading()"
   [playingTrackId]="playingTrackId()"
   [songsTableActions]="songsTableActions"
+  [initialPageSize]="initialPageSize()"
   (titleChange)="updateTitle($event)"
   (colorChange)="updateColor($event)"
   (playTrack)="playTrack($event)"
   (pauseTrack)="pauseTrack()"
   (addTracks)="openAddTracksModal()"
+  (pageSizeChange)="storePageSize($event)"
 />

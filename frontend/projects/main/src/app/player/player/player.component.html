@@ -20,11 +20,12 @@
         (clicked)="skipPrev.emit()"
       ></lib-icon-button>
 
-      <!-- Play/Pause -->
-      <lib-play-pause-button
+      <app-player-play-button
+        [disabled]="!currentTrack()"
         [state]="playPauseState()"
-        (toggle)="togglePlayPause($event)"
-      ></lib-play-pause-button>
+        [trackId]="currentTrack()?.id"
+        (clicked)="togglePlayPause($event)"
+      ></app-player-play-button>
 
       <!-- Next -->
       <lib-icon-button
@@ -42,8 +43,8 @@
 
     <app-player-bar
       class="duration-bar"
-      [duration]="$safeNavigationMigration(trackPosition()?.duration)"
-      [position]="$safeNavigationMigration(trackPosition()?.position)"
+      [duration]="trackPosition()?.duration"
+      [position]="trackPosition()?.position"
       (seek)="seek.emit($event)"
     ></app-player-bar>
   </div>

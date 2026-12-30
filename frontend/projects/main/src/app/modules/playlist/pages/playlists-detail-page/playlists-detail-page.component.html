@@ -69,10 +69,12 @@
       [actionsMenuConfig]="songActionsMenuConfig()"
       [noDataText]="noTracksWarning"
       [highlightContext]="trackHighlightContext()"
+      [initialPageSize]="initialPageSize()"
       (playTrack)="playTrack.emit($event)"
       (pauseTrack)="pause.emit()"
       (queryChange)="queryChange.emit($event)"
       (actionMenuClosed)="actionMenuClosed.emit($event)"
+      (pageSizeChange)="pageSizeChange.emit($event)"
     ></app-songs-table>
   </div>
 </app-files-drop-in-zone>

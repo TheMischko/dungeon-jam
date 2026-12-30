@@ -13,9 +13,8 @@ import { SessionStore } from '@general/stores/session.store';
 import { QueryOptions } from '@shared/models/request.model';
 import { SessionsGridComponent } from '../sessions-grid/sessions-grid.component';
 import { SessionData } from '@shared/models/session.model';
-import { Router } from '@angular/router';
-import { routesStrings } from '../../../../routes-strings';
-import { sessionsRouteStrings } from '../../sessions-route-strings';
+import { RedirectService } from '@general';
+import { RedirectPath } from '@shared/models/redirect.model';
 import {
   AllSizeGridItemConfigs,
   GridItemSizeConfig,
@@ -34,7 +33,7 @@ import {
 })
 export class SessionsGridSmartComponent implements OnInit {
   private readonly sessionStore = inject(SessionStore);
-  private readonly router = inject(Router);
+  private readonly redirectService = inject(RedirectService);
 
   readonly showControls = input<boolean>(true);
   readonly reorderingEnabled = input<boolean>(false);
@@ -46,6 +45,12 @@ export class SessionsGridSmartComponent implements OnInit {
   readonly sessionImages = this.sessionStore.sessionImages;
   readonly orderMap = this.sessionStore.latestOrderMap;
   readonly searchFilter = signal<string>('');
+  readonly hasActiveSearchOrFilter = computed(() =>
+    Boolean(this.searchFilter().trim())
+  );
+  readonly effectiveReorderingEnabled = computed(
+    () => this.reorderingEnabled() && !this.hasActiveSearchOrFilter()
+  );
   readonly currentSizeIndex = signal<number>(0);
   readonly currentQuery = computed<QueryOptions>(() => {
     return {
@@ -84,12 +89,11 @@ export class SessionsGridSmartComponent implements OnInit {
     this.currentSizeIndex.set(newIndex);
   }
 
-  async navigateToDetail(session: SessionData): Promise<void> {
-    await this.router.navigate([
-      routesStrings.sessions,
-      sessionsRouteStrings.sessionDetail,
-      session.id,
-    ]);
+  navigateToDetail(session: SessionData): void {
+    this.redirectService.triggerRedirect({
+      path: RedirectPath.SESSIONS,
+      params: { sessionId: session.id },
+    });
   }
 
   protected reorderSession(event: CdkDragDrop<SessionData[]>): void {

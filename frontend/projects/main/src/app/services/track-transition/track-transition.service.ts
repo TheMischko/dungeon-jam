@@ -22,6 +22,7 @@ import {
 } from 'rxjs';
 import { PlayingTrackState } from '../../models/playback.model';
 import { PlaybackSettingsApiService } from '@general/services/playback-settings-api.service';
+import { FadeToStopState } from './states/fade-to-stop.state';
 
 @Service()
 export class TrackTransitionService implements TrackTransitionStateContext {
@@ -130,6 +131,12 @@ export class TrackTransitionService implements TrackTransitionStateContext {
   async stop(): Promise<void> {
     return this.enqueue(async () => {
       await this.currentState.stop(this);
+    });
+  }
+
+  async fadeOut() {
+    return this.enqueue(async () => {
+      await this.transitionTo(FadeToStopState);
     });
   }
 

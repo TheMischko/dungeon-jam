@@ -8,7 +8,23 @@
       }
       <div class="header-content">
         <div class="header-properties">
-          <h1 class="scene-title">{{ scene()?.name }}</h1>
+          @if (!viewMode()) {
+            <div class="header-back-link">
+              <app-return-back-button
+                [showBackdrop]="true"
+                [noHistoryNavigation]="noHistoryNavigation"
+              />
+            </div>
+          }
+          @if (viewMode() && scene(); as currentScene) {
+            <h1 class="scene-title">
+              <a (click)="navigateToScene(currentScene.id)">{{
+                currentScene.name
+              }}</a>
+            </h1>
+          } @else {
+            <h1 class="scene-title">{{ scene()?.name }}</h1>
+          }
           <lib-tag-list-smart
             [tagIds]="scene()?.tags ?? []"
           ></lib-tag-list-smart>
@@ -64,7 +80,11 @@
             <div class="header-playlist-section">
               <div class="playlist-name">
                 @if (playlist(); as playlist) {
-                  <a class="playlist-title" (click)="navigateToPlaylist.emit()">Playlist: {{ playlist.name }}</a>
+                  <a
+                    class="playlist-title"
+                    (click)="navigateToPlaylist.emit()"
+                    >Playlist: {{ playlist.name }}</a
+                  >
                   <lib-icon-button
                     class="edit-playlist-button"
                     size="small"
@@ -97,11 +117,13 @@
             [showFilters]="false"
             [showActionsColumn]="true"
             [actionsMenuConfig]="trackGridActions"
+            [initialPageSize]="initialPageSize()"
             [noDataText]="noPlaylistText()"
             [highlightContext]="trackHighlightContext()"
             (queryChange)="trackQueryChange.emit($event)"
             (playTrack)="playTrack.emit($event)"
             (pauseTrack)="pauseTrack.emit()"
+            (pageSizeChange)="pageSizeChange.emit($event)"
           ></app-songs-table>
           @if (!playlist()) {
             <button

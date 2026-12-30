@@ -14,9 +14,21 @@
     cdkDropList
     cdkDropListOrientation="mixed"
     [cdkDropListData]="scenes()"
+    [cdkDropListDisabled]="!reorderingEnabled()"
     (cdkDropListDropped)="emitSceneDropped($event)"
   >
-    @for (scene of scenes(); track scene.id) {
+    @if (loading()) {
+      <lib-loader class="grid-loader" size="large"></lib-loader>
+    } @else if ((scenes()?.length ?? 0) === 0) {
+      <p class="empty-grid-message">
+        {{
+          hasActiveSearchOrFilter()
+            ? 'No scenes match your search.'
+            : 'No scenes yet.'
+        }}
+      </p>
+    } @else {
+      @for (scene of scenes(); track scene.id) {
       @let image = getSceneImage(scene);
       @let tags = getSceneTags(scene);
       @let isPlaying = playingSceneId() === scene.id;
@@ -67,6 +79,7 @@
           </div>
         }
       </app-grid-item>
+      }
     }
   </div>
 </div>

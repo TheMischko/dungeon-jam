@@ -54,6 +54,14 @@ const deletePlaylist = async (playlistId: string): Promise<void> => {
   return await ipcRenderer.invoke(PlaylistChannel.DELETE, playlistId);
 };
 
+const onPlaylistsChanged = (callback: () => void): (() => void) => {
+  const listener = () => callback();
+  ipcRenderer.on(PlaylistChannel.PLAYLISTS_CHANGED, listener);
+  return () => {
+    ipcRenderer.removeListener(PlaylistChannel.PLAYLISTS_CHANGED, listener);
+  };
+};
+
 export default {
   getAllPlaylists,
   getPlaylistById,
@@ -63,4 +71,5 @@ export default {
   changePlaylistOrder,
   changePlaylistRelativeOrder,
   deletePlaylist,
+  onPlaylistsChanged,
 };

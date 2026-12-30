@@ -9,7 +9,6 @@ import {
   PlaybackState,
   PlaybackTrackPosition,
 } from '../../models/playback.model';
-import { PlayPauseButtonComponent } from '@general/components/buttons/play-pause-button/play-pause-button.component';
 import { iconSet } from '@general/icons/icons';
 import { IconButtonComponent } from '@general/components/buttons/icon-button/icon-button.component';
 import { PlayerBarComponent } from './player-bar/player-bar.component';
@@ -19,11 +18,14 @@ import { ShuffleButtonComponent } from './shuffle-button/shuffle-button.componen
 import { QueueIndicatorComponent } from './queue-indicator/queue-indicator.component';
 import { ScrollOverflowTextDirective } from '@general/directives/scroll-overflow-text.directive';
 import { SoundEffectBarSmartComponent } from './sound-effect-bar/sound-effect-bar-smart/sound-effect-bar-smart.component';
+import {
+  PlayerPlayButtonComponent,
+  PlayerPlayButtonState,
+} from './player-play-button/player-play-button.component';
 
 @Component({
   selector: 'app-player',
   imports: [
-    PlayPauseButtonComponent,
     IconButtonComponent,
     PlayerBarComponent,
     VolumeControlComponent,
@@ -32,6 +34,7 @@ import { SoundEffectBarSmartComponent } from './sound-effect-bar/sound-effect-ba
     QueueIndicatorComponent,
     ScrollOverflowTextDirective,
     SoundEffectBarSmartComponent,
+    PlayerPlayButtonComponent,
   ],
   templateUrl: './player.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -53,6 +56,8 @@ export class PlayerComponent {
   skipNext = output<void>();
   play = output<void>();
   pause = output<void>();
+  stop = output<void>();
+  fadeToStop = output<void>();
   seek = output<number>();
   volumeChange = output<number>();
   repeatChange = output<void>();
@@ -63,9 +68,17 @@ export class PlayerComponent {
   readonly nextIcon = iconSet.NextIcon;
   readonly playlistIcon = iconSet.PlaylistIcon;
 
-  togglePlayPause(action: 'play' | 'pause') {
+  togglePlayPause(action: PlayerPlayButtonState) {
     if (action === 'pause') {
       this.pause.emit();
+      return;
+    }
+    if (action === 'stop') {
+      this.stop.emit();
+      return;
+    }
+    if (action === 'fadeToStop') {
+      this.fadeToStop.emit();
       return;
     }
     this.play.emit();

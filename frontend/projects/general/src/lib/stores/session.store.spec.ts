@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Observable, Subject } from 'rxjs';
+import { Observable, Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import {
   DisplayOrder,
@@ -79,5 +79,35 @@ describe('SessionStore', () => {
     secondResponse.complete();
 
     expect(store.latestOrderMap()).toBe(secondOrderMap);
+  });
+
+  it('clears loading when load returns zero sessions', () => {
+    const sessionApiService: Pick<
+      SessionApiService,
+      'getAll' | 'getSessionImages'
+    > = {
+      getAll: vi.fn(() => of([])),
+      getSessionImages: vi.fn(() => of({})),
+    };
+    const displayOrderApiService: Pick<
+      DisplayOrderApiService,
+      'getOrderMap'
+    > = {
+      getOrderMap: vi.fn(() => of(new Map())),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SessionApiService, useValue: sessionApiService },
+        { provide: DisplayOrderApiService, useValue: displayOrderApiService },
+      ],
+    });
+
+    const store = TestBed.inject(SessionStore);
+    store.load({ search: 'fghfgh' });
+
+    expect(store.loading()).toBe(false);
+    expect(store.entities()).toEqual([]);
+    expect(sessionApiService.getSessionImages).not.toHaveBeenCalled();
   });
 });

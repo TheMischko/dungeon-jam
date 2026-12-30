@@ -10,6 +10,7 @@
   [playlistPlaying]="isPlaylistPlaying()"
   [includeChildren]="currentIncludeChildren()"
   [songActionsMenuConfig]="songActionsMenuConfig()"
+  [initialPageSize]="initialPageSize()"
   (playPlaylist)="playPlaylist()"
   (playChildPlaylist)="playChildPlaylist($event)"
   (playTrack)="playTrack($event)"
@@ -23,4 +24,5 @@
   (audioDropped)="onTracksDropped($event)"
   (reorderChildren)="reorderChildPlaylist($event)"
   (actionMenuClosed)="actionsClosed($event)"
+  (pageSizeChange)="updatePageSize($event)"
 ></app-playlists-detail-page>

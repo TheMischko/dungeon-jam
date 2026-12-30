@@ -19,6 +19,11 @@ import { AudioPlayerService } from '../../../../services/audio-player.service';
 import { PlayingTrackState } from '../../../../models/playback.model';
 import { DiscoverTracksStateService } from '../../../../services/discover-tracks-state.service';
 import { DEFAULT_PAGINATION_PAGES } from '../../../../models/pagination.model';
+import { UiPreferencesApiService } from '@general';
+import {
+  UiPreferences,
+  UiPreferencesKey,
+} from '@shared/models/ui-preferences.model';
 
 @Component({
   selector: 'app-discover-tracks-modal',
@@ -32,6 +37,7 @@ export class DiscoverTracksModalComponent implements OnDestroy {
   readonly audioPlayerService = inject(AudioPlayerService);
   readonly destroyRef = inject(DestroyRef);
   readonly discoverStateService = inject(DiscoverTracksStateService);
+  readonly uiPreferencesService = inject(UiPreferencesApiService);
 
   readonly dialogRef = inject(MatDialogRef);
   readonly data: DiscoverTracksModalData = inject(MAT_DIALOG_DATA);
@@ -43,6 +49,7 @@ export class DiscoverTracksModalComponent implements OnDestroy {
   readonly tracks = signal<Track[]>([]);
   readonly tracksLoading = signal<boolean>(false);
   readonly tracksQuery = signal<QueryOptions>(this.discoverStateService.query);
+  readonly uiPreferences = signal<UiPreferences>({} as UiPreferences);
   readonly batchSize = signal<number>(this.discoverStateService.batchSize);
   readonly selection = signal<Track[]>([]);
   readonly selectAllState = signal<'checked' | 'unchecked' | 'indeterminate'>(
@@ -54,6 +61,18 @@ export class DiscoverTracksModalComponent implements OnDestroy {
   protected readonly PAGE_SIZES = DEFAULT_PAGINATION_PAGES;
 
   constructor() {
+    this.uiPreferencesService
+      .getUiPreferences(UiPreferencesKey.PLAYLIST_TRACK_DISCOVERY)
+      .pipe(take(1))
+      .subscribe((preferences) => {
+        this.uiPreferences.set(preferences);
+        if (!preferences.pageSize) {
+          return;
+        }
+        this.discoverStateService.batchSize = preferences.pageSize;
+        this.batchSize.set(preferences.pageSize);
+      });
+
     effect(() => {
       const query = this.tracksQuery();
       const batchSize = this.batchSize();
@@ -143,6 +162,16 @@ export class DiscoverTracksModalComponent implements OnDestroy {
   protected updatePageSize(pageSize: number) {
     this.discoverStateService.batchSize = pageSize;
     this.batchSize.set(pageSize);
+    this.uiPreferencesService
+      .patchUiPreferences(
+        UiPreferencesKey.PLAYLIST_TRACK_DISCOVERY,
+        {
+          pageSize,
+        },
+        false
+      )
+      .pipe(take(1))
+      .subscribe();
   }
 }
 

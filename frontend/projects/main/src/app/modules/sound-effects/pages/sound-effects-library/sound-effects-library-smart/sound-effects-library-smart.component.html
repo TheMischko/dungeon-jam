@@ -4,6 +4,8 @@
   [playingEffectIds]="playingEffectIds()"
   [focusSoundEffectId]="soundEffectId()"
   [pagination]="paginationConfig()"
+  [reorderingEnabled]="effectiveReorderingEnabled()"
+  [hasActiveSearchOrFilter]="hasActiveSearchOrFilter()"
   (uploadAudioFiles)="createFromFiles($event)"
   (playEffect)="playEffect($event)"
   (stopEffect)="stopEffect($event)"

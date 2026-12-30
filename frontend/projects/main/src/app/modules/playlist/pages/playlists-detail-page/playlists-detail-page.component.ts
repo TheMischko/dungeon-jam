@@ -37,6 +37,7 @@ import { scrollPageUp } from '@general/utils/scroll-page-up';
 import { RedirectPath } from '@shared/models/redirect.model';
 import { ReturnBackButtonComponent } from '../../../../components/return-back-button/return-back-button.component';
 import { NoHistoryNavigation } from '../../../../components/return-back-button/return-back-button.types';
+import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
 
 @Component({
   selector: 'app-playlists-detail-page',
@@ -73,6 +74,7 @@ export class PlaylistsDetailPageComponent {
   readonly parentPlaylist = input<Playlist | null>(null);
   readonly childrenPlaylists = input<Playlist[]>([]);
   readonly childrenPlaylistImageMap = input<Record<string, string | null>>({});
+  readonly initialPageSize = input<number>(DEFAULT_PAGE_SIZE);
 
   readonly playPlaylist = output();
   readonly playChildPlaylist = output<string>();
@@ -87,6 +89,7 @@ export class PlaylistsDetailPageComponent {
   readonly audioDropped = output<AudioTrack[]>();
   readonly reorderChildren = output<CdkDragDrop<PlaylistWithTagData[]>>();
   readonly actionMenuClosed = output<MenuCloseReason | string>();
+  readonly pageSizeChange = output<number>();
 
   readonly noTracksWarning =
     'There are no tracks yet. You need to add some from Library or through the Discover mode.';

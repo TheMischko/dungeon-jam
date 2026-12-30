@@ -5,6 +5,12 @@
   padding-top: 0.5rem;
 }
 
+.header-back-link {
+  @include typo.body1();
+  margin-bottom: 0.5rem;
+  user-select: none;
+}
+
 .title-header{
   display: flex;
   align-items: center;

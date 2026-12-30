@@ -22,7 +22,15 @@ import { inject } from '@angular/core';
 import { SessionApiService } from '@general/services/session-api.service';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { QueryOptions } from '@shared/models/request.model';
-import { catchError, concatMap, of, pipe, switchMap, tap } from 'rxjs';
+import {
+  catchError,
+  concatMap,
+  finalize,
+  of,
+  pipe,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { AppError } from '@shared/models/error.model';
 import { SessionToastService } from '@general/services/toast/session-toast.service';
 import { DisplayOrderApiService } from '@general/services/display-order-api.service';
@@ -96,6 +104,10 @@ export const SessionStore = signalStore(
                     }),
                     switchMap(() => {
                       if (!sessions?.length) {
+                        patchState(store, {
+                          sessionImages: {},
+                          loading: false,
+                        });
                         return of(void 0);
                       }
                       return sessionApiService
@@ -115,8 +127,15 @@ export const SessionStore = signalStore(
                             return of([]);
                           })
                         );
+                    }),
+                    catchError((err: AppError) => {
+                      toastService.showLoadAllError(err);
+                      return of(void 0);
                     })
                   );
+              }),
+              finalize(() => {
+                patchState(store, { loading: false });
               })
             );
           })

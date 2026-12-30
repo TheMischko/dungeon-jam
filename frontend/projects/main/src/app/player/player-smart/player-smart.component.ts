@@ -119,4 +119,12 @@ export class PlayerSmartComponent {
       path: RedirectPath.LIBRARY,
     });
   }
+
+  protected async stop() {
+    await this.playbackService.stop();
+  }
+
+  protected async fadeToStop() {
+    await this.playbackService.fadeOutToStop();
+  }
 }

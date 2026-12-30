@@ -96,4 +96,24 @@ describe('PlaylistGridSmartComponent', () => {
       ['matched']
     );
   });
+
+  it('disables effectiveReorderingEnabled when search, parent filter, or limit is active', () => {
+    expect(component.effectiveReorderingEnabled()).toBe(true);
+
+    component.searchFilter.set('battle');
+    expect(component.effectiveReorderingEnabled()).toBe(false);
+
+    component.searchFilter.set('');
+    expect(component.effectiveReorderingEnabled()).toBe(true);
+
+    component.parent.set('parent-1');
+    expect(component.effectiveReorderingEnabled()).toBe(false);
+
+    component.parent.set(null);
+    expect(component.effectiveReorderingEnabled()).toBe(true);
+
+    fixture.componentRef.setInput('limit', 3);
+    fixture.detectChanges();
+    expect(component.effectiveReorderingEnabled()).toBe(false);
+  });
 });

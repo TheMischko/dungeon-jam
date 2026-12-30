@@ -82,4 +82,43 @@ describe('PlaybackService', () => {
     expect(state.isPlaying).toBe(false);
     expect(state.sceneId).toBeUndefined();
   });
+
+  it('stops playback and removes track from queue when clearTrack is called for active track', async () => {
+    const track2: Track = {
+      id: 'track-2',
+      name: 'Track 2',
+      url: '/track-2.mp3',
+      duration: 90,
+    };
+    await service.playTracks([sampleTrack, track2], { playlistId: 'pl-1' });
+
+    await service.clearTrack(sampleTrack.id);
+
+    expect(mockTransitionService.stop).toHaveBeenCalled();
+    const state = await firstValueFrom(service.playback$);
+    expect(state.currentTrack).toBeNull();
+    expect(state.isPlaying).toBe(false);
+    expect(state.queue.map((item) => item.track.id)).toEqual(['track-2']);
+  });
+
+  it('disposes preloaded nextTrack and removes it from queue without stopping active track', async () => {
+    const track2: Track = {
+      id: 'track-2',
+      name: 'Track 2',
+      url: '/track-2.mp3',
+      duration: 90,
+    };
+    await service.playTracks([sampleTrack, track2], { playlistId: 'pl-1' });
+    const disposeSpy = vi.fn();
+    nextTrack$.next({ track: track2, dispose: disposeSpy } as any);
+
+    await service.clearTrack(track2.id);
+
+    expect(mockTransitionService.stop).not.toHaveBeenCalled();
+    expect(disposeSpy).toHaveBeenCalled();
+    expect(nextTrack$.getValue()).toBeUndefined();
+    const state = await firstValueFrom(service.playback$);
+    expect(state.queue).toEqual([]);
+    expect(state.currentTrack?.id).toBe(sampleTrack.id);
+  });
 });

@@ -39,6 +39,11 @@ import {
   DisplayOrder,
   DisplayOrderPlacement,
 } from '@shared/models/display-order.model';
+import { UiPreferencesApiService } from '@general';
+import {
+  UiPreferences,
+  UiPreferencesKey,
+} from '@shared/models/ui-preferences.model';
 
 @Component({
   selector: 'app-sound-effects-library-smart',
@@ -55,6 +60,7 @@ export class SoundEffectsLibrarySmartComponent {
   private readonly soundEffectPlayerService = inject(SoundEffectsPlayerService);
   private readonly dialogService = inject(DialogService);
   private readonly audioFilesService = inject(AudioFilesService);
+  private readonly uiPreferencesService = inject(UiPreferencesApiService);
 
   readonly paginationService!: SignalPaginationService<SoundEffect>;
 
@@ -79,7 +85,22 @@ export class SoundEffectsLibrarySmartComponent {
     sortBy: 'name',
     sortDirection: SortDirection.ASC,
   });
+  readonly hasActiveSearchOrFilter = computed(() =>
+    Boolean(this.currentQueryOptions().search?.trim())
+  );
+  readonly effectiveReorderingEnabled = computed(
+    () => !this.hasActiveSearchOrFilter()
+  );
   readonly loading = this.soundEffectStore.loading;
+  readonly uiPreferences = toSignal(
+    this.uiPreferencesService
+      .getUiPreferences(UiPreferencesKey.SOUND_EFFECTS_LIBRARY)
+      .pipe(take(1)),
+    { initialValue: {} as UiPreferences }
+  );
+  readonly initialPageSize = computed(
+    () => this.uiPreferences().pageSize ?? DEFAULT_PAGE_SIZE
+  );
   readonly paginationConfig = computed<PaginationConfig>(() => ({
     pageSizeOptions: DEFAULT_PAGINATION_PAGES,
     pageSize: this.paginationService.pageSize(),
@@ -96,7 +117,14 @@ export class SoundEffectsLibrarySmartComponent {
     this.soundEffectStore.loadAll(this.currentQueryOptions);
 
     this.paginationService = SignalPaginationService.create(this.soundEffects);
-    this.paginationService.pageSize.set(DEFAULT_PAGE_SIZE);
+    this.paginationService.pageSize.set(this.initialPageSize());
+    effect(() => {
+      const pageSize = this.initialPageSize();
+      if (this.paginationService.pageSize() === pageSize) {
+        return;
+      }
+      this.paginationService.pageSize.set(pageSize);
+    });
     effect(() => {
       if (this.loading()) {
         this.paginationService.resetPage();
@@ -249,6 +277,16 @@ export class SoundEffectsLibrarySmartComponent {
   updatePaginationPage(event: PageEvent): void {
     this.paginationService.pageSize.set(event.pageSize);
     this.paginationService.goToPage(event.pageIndex);
+    this.uiPreferencesService
+      .patchUiPreferences(
+        UiPreferencesKey.SOUND_EFFECTS_LIBRARY,
+        {
+          pageSize: event.pageSize,
+        },
+        false
+      )
+      .pipe(take(1))
+      .subscribe();
   }
 
   private orderSoundEffects(
