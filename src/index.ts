@@ -1,4 +1,4 @@
-import { app, powerSaveBlocker } from 'electron';
+import { app, BrowserWindow, powerSaveBlocker } from 'electron';
 import { StartupManager } from './main/managers/startup.manager';
 import { Logger } from './main/utils/logger';
 import os from 'node:os';
@@ -17,6 +17,10 @@ let powerSaveBlockerId: number | null = null;
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+app.commandLine.appendSwitch(
+  'disable-features',
+  'CalculateNativeWinOcclusion,UseEcoQoSForBackgroundProcess,IntensiveWakeUpThrottling'
+);
 
 const versionArg = process.argv.find((arg) => arg.startsWith('--app-version='));
 const appVersion = versionArg
@@ -68,6 +72,7 @@ app.on('ready', async () => {
       appInfoManager.sendAppReadySignal();
     }
     await startupManager.afterAllInitialized();
+    boostAudioProcessPriorities();
   } catch (e) {
     appLogger.logErrorMessage('Fatal error during startup', {
       error: String(e),
@@ -75,6 +80,35 @@ app.on('ready', async () => {
     app.quit();
   }
 });
+
+function boostAudioProcessPriorities(): void {
+  const apply = () => {
+    for (const metric of app.getAppMetrics()) {
+      if (
+        metric.type === 'Browser' ||
+        metric.type === 'Tab' ||
+        metric.type === 'Utility'
+      ) {
+        try {
+          os.setPriority(
+            metric.pid,
+            os.constants.priority.PRIORITY_ABOVE_NORMAL
+          );
+        } catch {
+          // Ignore processes that exited or disallow priority changes
+        }
+      }
+    }
+  };
+
+  apply();
+  app.on('browser-window-created', (_event, win) => {
+    win.on('minimize', () => setTimeout(apply, 150));
+  });
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.on('minimize', () => setTimeout(apply, 150));
+  }
+}
 
 app.on('window-all-closed', () => {
   app.quit();

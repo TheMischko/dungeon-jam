@@ -121,7 +121,15 @@ export class ViewManager {
         preload: capturePreload,
       },
     });
-    appWindow.contentView.addChildView(captureTab);
+    // Keep captureTab detached from appWindow (like kenku-fm) so minimizing
+    // appWindow does not propagate hidden/occluded state to the audio capture
+    // WebContents, and close it explicitly when appWindow closes.
+    captureTab.webContents.setBackgroundThrottling(false);
+    appWindow.on('closed', () => {
+      if (!captureTab.webContents.isDestroyed()) {
+        captureTab.webContents.close();
+      }
+    });
     await captureTab.webContents.loadFile(indexHTML);
     return captureTab;
   }

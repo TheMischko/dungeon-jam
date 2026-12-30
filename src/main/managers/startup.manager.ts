@@ -1,6 +1,5 @@
-import { BrowserWindow, ipcMain, WebContentsView } from 'electron';
+import { ipcMain } from 'electron';
 import { getManagersInitConfig } from '../configs';
-import { ViewManager } from './view.manager';
 import { RawData, WebSocket, WebSocketServer } from 'ws';
 import { DiscordManager } from './discord.manager';
 import { opus } from 'prism-media';
@@ -90,15 +89,9 @@ export class StartupManager {
         await discordManager.handleVoiceData(buffer);
       }, this.logger).websocketServer;
 
-      const viewManager = await ViewManager.getInstance();
-
-      currentResource = 'Audio capture';
-      await setupAudioCapture(
-        viewManager.appWindow,
-        viewManager.captureTab,
-        viewManager.frontendTab.tab,
-        this.logger
-      );
+      // Keep tab capture off during local playback so frontendTab outputs
+      // directly without Chromium's sw-timed LoopbackStream.
+      // PlaybackDestinationManager starts/stops capture when switching to/from Discord.
       return true;
     } catch (e) {
       this.logger.logErrorMessage(
@@ -119,7 +112,9 @@ export class StartupManager {
       const updateManager = await UpdateManager.getInstance();
       updateManager.checkForUpdates();
     } catch (e) {
-      this.logger.logWarning('Update check failed during startup', { error: e });
+      this.logger.logWarning('Update check failed during startup', {
+        error: e,
+      });
     }
   }
 
@@ -143,26 +138,6 @@ export class StartupManager {
       });
       return false;
     }
-  }
-}
-
-async function setupAudioCapture(
-  window: BrowserWindow,
-  captureTab: WebContentsView,
-  youtubeTab: WebContentsView,
-  logger: Logger
-) {
-  try {
-    const sourceId = youtubeTab.webContents.getMediaSourceId(
-      captureTab.webContents
-    );
-
-    captureTab.webContents.send('setup-audio-capture', {
-      chromeMediaSource: 'tab',
-      chromeMediaSourceId: sourceId,
-    } as MediaTrackConstraints);
-  } catch (e) {
-    logger.logErrorMessage('Audio capture failed', { error: e });
   }
 }
 
