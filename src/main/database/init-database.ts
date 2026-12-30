@@ -11,6 +11,7 @@ import { DisplayOrder } from '@shared/models/display-order.model';
 import { Scene } from '@shared/models/scene.model';
 import { SessionData } from '@shared/models/session.model';
 import { UpdatePreferences } from '@shared/models/application.model';
+import { UiPreferencesData } from '@shared/models/ui-preferences.model';
 
 export function initDatabase() {
   return {
@@ -24,6 +25,7 @@ export function initDatabase() {
     scenes: initScenes(),
     sessions: initSessions(),
     updatePreferences: initUpdatePreferences(),
+    uiPreferences: initUiPreferences(),
   };
 }
 export type DatabaseSchema = ReturnType<typeof initDatabase>;
@@ -72,5 +74,9 @@ function initSessions(): SessionData[] {
 }
 
 function initUpdatePreferences(): UpdatePreferences {
+  return {};
+}
+
+function initUiPreferences(): UiPreferencesData {
   return {};
 }

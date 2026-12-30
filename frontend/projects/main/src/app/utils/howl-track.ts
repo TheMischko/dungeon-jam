@@ -72,6 +72,10 @@ export class HowlTrack {
     return this.trackStateSubject.getValue();
   }
 
+  get currentFadeFactor(): number {
+    return this.fadeFactorSubject.getValue();
+  }
+
   setVolume(volume: number): void {
     this.trackVolumeSubject.next(volume);
   }

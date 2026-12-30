@@ -17,6 +17,7 @@ import SessionApi from './preload/session-api';
 import UpdateApi from './preload/update-api';
 import DisplayOrderApi from './preload/display-order-api';
 import EntitySyncApi from './preload/entity-sync-api';
+import UiPreferencesApi from './preload/ui-preferences-api';
 
 const generalApi = {
   triggerRedirect(request: RedirectRequest) {
@@ -85,6 +86,7 @@ declare global {
     UPDATE_API: typeof UpdateApi;
     DISPLAY_ORDER_API: typeof DisplayOrderApi;
     ENTITY_SYNC_API: typeof EntitySyncApi;
+    UI_PREFERENCES_API: typeof UiPreferencesApi;
   }
 }
 
@@ -104,3 +106,4 @@ contextBridge.exposeInMainWorld('SESSION_API', SessionApi);
 contextBridge.exposeInMainWorld('UPDATE_API', UpdateApi);
 contextBridge.exposeInMainWorld('DISPLAY_ORDER_API', DisplayOrderApi);
 contextBridge.exposeInMainWorld('ENTITY_SYNC_API', EntitySyncApi);
+contextBridge.exposeInMainWorld('UI_PREFERENCES_API', UiPreferencesApi);

@@ -12,6 +12,7 @@ export const mockDatabaseProviderInstance = {
   create: vi.fn<[any], Promise<any>>(() => Promise.resolve({})),
   update: vi.fn<[any], Promise<any>>(() => Promise.resolve({})),
   delete: vi.fn<[any], Promise<boolean>>(() => Promise.resolve(true)),
+  deleteOne: vi.fn<[string, any], Promise<boolean>>(() => Promise.resolve(true)),
 } as unknown as DatabaseProvider<any>;
 
 export class MockDatabaseProviderCreator {

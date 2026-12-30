@@ -2,6 +2,7 @@ import { BaseMainPage } from '../_base/base-main.page';
 import { TestContext } from '../../context/context';
 import { Locator } from 'playwright';
 import { LibraryLandingSelectors } from '../../selectors/main/library-landing.selectors';
+import { MainSelectors } from '../../selectors/main/main.selectors';
 
 export class LibraryLandingPage extends BaseMainPage {
   constructor(protected context: TestContext) {
@@ -41,6 +42,20 @@ export class LibraryLandingPage extends BaseMainPage {
     const playBtn = row.locator('.mat-column-play button');
     await playBtn.waitFor({ state: 'visible', timeout: 5000 });
     await playBtn.click();
+  }
+
+  async deleteTrack(title: string): Promise<void> {
+    const row = this.getTrackRow(title);
+    await row.waitFor({ state: 'visible' });
+    const actionsBtn = row.locator('.actions-button').first();
+    await actionsBtn.waitFor({ state: 'visible' });
+    await actionsBtn.click();
+
+    const deleteItem = this.page.locator(MainSelectors.MENU_DELETE_ITEM).first();
+    await deleteItem.waitFor({ state: 'visible' });
+    await deleteItem.click();
+
+    await this.confirmDialog();
   }
 
   async dropFiles(filePaths: string[]): Promise<void> {

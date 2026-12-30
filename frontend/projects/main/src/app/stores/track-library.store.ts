@@ -18,9 +18,10 @@ import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { QueryRequest } from '@shared/models/request.model';
 import { inject } from '@angular/core';
 import { TrackService } from '../services/track.service';
-import { catchError, finalize, of, pipe, switchMap, tap } from 'rxjs';
+import { catchError, EMPTY, finalize, from, of, pipe, switchMap, tap } from 'rxjs';
 import { ToastService } from '@general/services/toast.service';
-import { ToastType } from '../../../../general/models/toast.model';
+import { ToastType } from '@general/models/toast.model';
+import { PlaybackService } from '../services/playback.service';
 
 type TrackLibraryStoreState = {
   loading: boolean;
@@ -40,7 +41,8 @@ export const TrackLibraryStore = signalStore(
     (
       store,
       trackApiService = inject(TrackService),
-      toastService = inject(ToastService)
+      toastService = inject(ToastService),
+      playbackService = inject(PlaybackService)
     ) => {
       const load = rxMethod<QueryRequest>(
         pipe(
@@ -96,14 +98,7 @@ export const TrackLibraryStore = signalStore(
           tap(() => patchState(store, { loading: true })),
           switchMap((trackId: string) => {
             return trackApiService.deleteTrack(trackId).pipe(
-              catchError((err) => {
-                toastService.createToast(
-                  'Delete error',
-                  err.message,
-                  ToastType.Error
-                );
-                return of(false);
-              }),
+              switchMap(() => from(playbackService.clearTrack(trackId))),
               tap(() => {
                 toastService.createToast(
                   'Track deleted',
@@ -111,6 +106,14 @@ export const TrackLibraryStore = signalStore(
                   ToastType.Success
                 );
                 patchState(store, removeEntity(trackId));
+              }),
+              catchError((err) => {
+                toastService.createToast(
+                  'Delete error',
+                  err.message,
+                  ToastType.Error
+                );
+                return EMPTY;
               }),
               finalize(() => {
                 patchState(store, { loading: false });

@@ -21,6 +21,13 @@ import {
   SelectLibraryTracksModalConfig,
 } from '../../../../library/modals/select-library-tracks-modal/select-library-tracks-modal.component';
 import { SelectLibraryTracksSelection } from '../../../../library/modals/select-library-tracks-modal/select-library-tracks-modal.types';
+import { UiPreferencesApiService } from '@general';
+import {
+  UiPreferences,
+  UiPreferencesKey,
+} from '@shared/models/ui-preferences.model';
+import { take } from 'rxjs';
+import { DEFAULT_PAGE_SIZE } from '../../../../../models/pagination.model';
 
 @Component({
   selector: 'app-tag-detail-page-smart',
@@ -33,6 +40,7 @@ export class TagDetailPageSmartComponent implements OnInit {
   private readonly tagsStore = inject(TagsStore);
   private readonly playbackService = inject(PlaybackService);
   private readonly dialogService = inject(DialogService);
+  private readonly uiPreferencesService = inject(UiPreferencesApiService);
 
   readonly tagId = input<string>('', { alias: 'id' });
 
@@ -47,6 +55,15 @@ export class TagDetailPageSmartComponent implements OnInit {
   readonly loadQuery = computed<TaggedTracksQuery>(() => ({
     tagId: this.tagId(),
   }));
+  readonly uiPreferences = toSignal(
+    this.uiPreferencesService
+      .getUiPreferences(UiPreferencesKey.TAG_DETAIL_TRACKS)
+      .pipe(take(1)),
+    { initialValue: {} as UiPreferences }
+  );
+  readonly initialPageSize = computed(
+    () => this.uiPreferences().pageSize ?? DEFAULT_PAGE_SIZE
+  );
 
   protected songsTableActions: ActionsMenuConfig<Track, Playlist>[] = [
     {
@@ -139,5 +156,18 @@ export class TagDetailPageSmartComponent implements OnInit {
   private removeTagFromTrack(item: Track): void {
     console.log(`Removing tag ${this.tag().title} from track ${item.name}`);
     this.tracksStore.removeTrack(item.id);
+  }
+
+  protected storePageSize(pageSize: number): void {
+    this.uiPreferencesService
+      .patchUiPreferences(
+        UiPreferencesKey.TAG_DETAIL_TRACKS,
+        {
+          pageSize,
+        },
+        false
+      )
+      .pipe(take(1))
+      .subscribe();
   }
 }

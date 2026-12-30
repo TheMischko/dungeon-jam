@@ -10,7 +10,7 @@
 </div>
 
 @if (expanded()) {
-  @for (child of children(); track child.title){
+  @for (child of children(); track child.redirectRequest.params?.['playlistId'] ?? child.title){
     <div class="child-item" [class.active]="child.active" (click)="redirectChild(child)">{{ child.title }}</div>
   }
 }

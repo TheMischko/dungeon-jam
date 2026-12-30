@@ -56,6 +56,13 @@ import {
 } from '../../../playlist/modals/playlist-selection-modal/playlist-selection-modal.component';
 import { RedirectService } from '@general';
 import { RedirectPath } from '@shared/models/redirect.model';
+import { UiPreferencesApiService } from '@general';
+import {
+  UiPreferences,
+  UiPreferencesKey,
+} from '@shared/models/ui-preferences.model';
+import { take } from 'rxjs';
+import { DEFAULT_PAGE_SIZE } from '../../../../models/pagination.model';
 
 @Component({
   selector: 'app-scene-console-smart',
@@ -78,6 +85,7 @@ export class SceneConsoleSmartComponent implements OnInit {
   readonly soundEffectsPlayerService = inject(SoundEffectsPlayerService);
   readonly scenePlayerService = inject(ScenePlayerService);
   readonly redirectService = inject(RedirectService);
+  readonly uiPreferencesService = inject(UiPreferencesApiService);
 
   readonly scene = input.required<Scene>();
   readonly viewMode = input<boolean>(false);
@@ -168,6 +176,15 @@ export class SceneConsoleSmartComponent implements OnInit {
     }
     return createSceneContext(scene.id);
   });
+  readonly uiPreferences = toSignal(
+    this.uiPreferencesService
+      .getUiPreferences(UiPreferencesKey.SCENE_PLAYLIST_TRACKS)
+      .pipe(take(1)),
+    { initialValue: {} as UiPreferences }
+  );
+  readonly initialPageSize = computed(
+    () => this.uiPreferences().pageSize ?? DEFAULT_PAGE_SIZE
+  );
 
   constructor() {
     this.playlistTracksStore.load(
@@ -600,5 +617,18 @@ export class SceneConsoleSmartComponent implements OnInit {
       path: RedirectPath.PLAYLISTS,
       params: { playlistId: playlist.id },
     });
+  }
+
+  protected storePageSize(pageSize: number): void {
+    this.uiPreferencesService
+      .patchUiPreferences(
+        UiPreferencesKey.SCENE_PLAYLIST_TRACKS,
+        {
+          pageSize,
+        },
+        false
+      )
+      .pipe(take(1))
+      .subscribe();
   }
 }

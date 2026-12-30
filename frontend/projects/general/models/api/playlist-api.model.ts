@@ -24,5 +24,6 @@ export type PlaylistApiWindow = Window &
         query: PlaylistRelativeReorderQuery
       ) => Promise<Map<string, DisplayOrder>>;
       deletePlaylist: (playlistId: string) => Promise<void>;
+      onPlaylistsChanged?: (callback: () => void) => () => void;
     };
   };

@@ -86,6 +86,15 @@ export class PlaylistGridSmartComponent implements OnInit {
   readonly sortDirection = signal<SortDirection>(SortDirection.ASC);
   readonly sortBy = signal<Extract<keyof Playlist, string>>('order');
   readonly parent = signal<PlaylistParentFilterChange>(null);
+  readonly hasActiveSearchOrFilter = computed(() =>
+    Boolean(this.searchFilter().trim() || this.parent())
+  );
+  readonly effectiveReorderingEnabled = computed(
+    () =>
+      this.reorderingEnabled() &&
+      !this.hasActiveSearchOrFilter() &&
+      !this.limit()
+  );
   readonly parentId = computed<string | undefined>(() => {
     const parent = this.parent();
     if (parent === 'no-parent') {

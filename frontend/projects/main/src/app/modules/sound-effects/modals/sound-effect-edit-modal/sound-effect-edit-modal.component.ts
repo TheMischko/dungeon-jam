@@ -15,8 +15,8 @@ import { disabled } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { SoundEffectFormComponent } from '../../../../forms/sound-effect-form/sound-effect-form.component';
 import { LoaderComponent } from '@general/components/display/loader/loader.component';
-import { toObservable } from '@angular/core/rxjs-interop';
-import { combineLatestWith, map } from 'rxjs';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { combineLatestWith, filter, map, take } from 'rxjs';
 import { actionsIconSet } from '@general/icons/icons';
 import { LucideDynamicIcon } from '@lucide/angular';
 
@@ -62,18 +62,17 @@ export class SoundEffectEditModalComponent {
   );
 
   constructor() {
-    this.tagsReady.subscribe((ready) => {
-      if (!ready) {
-        return;
-      }
-      const tags =
-        this.soundEffect.tags
-          ?.map((tagId) => this.tagStore.getById(tagId))
-          .filter((v) => !!v) || [];
-      this.soundEffectForm().title().value.set(this.soundEffect.name);
-      this.soundEffectForm().path().value.set(this.soundEffect.url);
-      this.soundEffectForm().tags().value.set(tags);
-    });
+    this.tagsReady
+      .pipe(filter(Boolean), take(1), takeUntilDestroyed())
+      .subscribe(() => {
+        const tags =
+          this.soundEffect.tags
+            ?.map((tagId) => this.tagStore.getById(tagId))
+            .filter((v) => !!v) || [];
+        this.soundEffectForm().title().value.set(this.soundEffect.name);
+        this.soundEffectForm().path().value.set(this.soundEffect.url);
+        this.soundEffectForm().tags().value.set(tags);
+      });
   }
 
   cancel(): void {

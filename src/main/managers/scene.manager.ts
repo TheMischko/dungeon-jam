@@ -21,6 +21,9 @@ import {
   DisplayOrder,
   OrderableEntityType,
 } from '@shared/models/display-order.model';
+import { SortDirection } from '@shared/models/common.model';
+import { DatabaseWrapper } from '../database/database';
+import { SessionData } from '@shared/models/session.model';
 
 export class SceneManager {
   private static _instance: SceneManager;
@@ -40,6 +43,7 @@ export class SceneManager {
         .setTable('scenes')
         .setIdColumn('id')
         .setSearch(SceneManager.searchScenes)
+        .setSort(SceneManager.sortScenes)
         .complete();
       const soundEffectManager = await SoundEffectManager.getInstance();
       const imageManager = await ImageManager.getInstance();
@@ -286,6 +290,8 @@ export class SceneManager {
         updateData.imageUrl,
         ImageEntityType.SCENE
       );
+    } else if (updateData.imageUrl === null && scene.imageUrl) {
+      await this.imageManager.deleteImage(scene.imageUrl);
     }
 
     return await this.databaseProvider.replaceRecord({
@@ -311,12 +317,70 @@ export class SceneManager {
   }
 
   public async deleteById(id: string): Promise<boolean> {
+    const scene = await this.getById(id);
+    if (scene?.imageUrl) {
+      await this.imageManager.deleteImage(scene.imageUrl);
+    }
     await this.displayOrderManager.removeFromCollection(
       id,
       OrderableEntityType.Scene,
       SceneOrderContext.Landing
     );
-    return this.databaseProvider.deleteOne('id', id);
+    const deleted = await this.databaseProvider.deleteOne('id', id);
+
+    const database = await DatabaseWrapper.getInstance();
+    const sessions = database.readTable<SessionData[]>('sessions');
+    if (sessions?.some((session) => session.scenes?.some((s) => s.sceneId === id))) {
+      const updatedSessions = sessions.map((session) => {
+        if (!session.scenes?.some((s) => s.sceneId === id)) {
+          return session;
+        }
+        const remainingScenes = session.scenes
+          .filter((s) => s.sceneId !== id)
+          .sort((a, b) => a.order - b.order)
+          .map((ref, index) => ({ ...ref, order: index }));
+        return {
+          ...session,
+          scenes: remainingScenes,
+          dateUpdated: new Date(),
+        };
+      });
+      await database.updateTable('sessions', updatedSessions);
+    }
+
+    return deleted;
+  }
+
+  public static sortScenes(
+    sceneA: Scene,
+    sceneB: Scene,
+    sortBy: string,
+    direction: SortDirection
+  ): number {
+    const directionMul = direction === SortDirection.ASC ? 1 : -1;
+    switch (sortBy) {
+      case 'order':
+        return ((sceneA.order ?? 0) - (sceneB.order ?? 0)) * directionMul;
+      case 'name':
+        return (
+          sceneA.name
+            .toLowerCase()
+            .localeCompare(sceneB.name.toLowerCase()) * directionMul
+        );
+      case 'dateCreated':
+      case 'dateUpdated': {
+        const timeA = sceneA[sortBy]
+          ? new Date(sceneA[sortBy]).getTime()
+          : -Infinity;
+        const timeB = sceneB[sortBy]
+          ? new Date(sceneB[sortBy]).getTime()
+          : -Infinity;
+        if (timeA === timeB) return 0;
+        return (timeA < timeB ? -1 : 1) * directionMul;
+      }
+      default:
+        return 0;
+    }
   }
 
   private parseScene(scene: Scene): Scene {
