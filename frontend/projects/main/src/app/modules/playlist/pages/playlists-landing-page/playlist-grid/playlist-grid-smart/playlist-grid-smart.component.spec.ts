@@ -116,4 +116,72 @@ describe('PlaylistGridSmartComponent', () => {
     fixture.detectChanges();
     expect(component.effectiveReorderingEnabled()).toBe(false);
   });
+
+  it('applies initialParent and emits parentChange when parent filter updates', () => {
+    const emitted: unknown[] = [];
+    component.parentChange.subscribe((val) => emitted.push(val));
+
+    fixture.componentRef.setInput('initialParent', 'no-parent');
+    fixture.detectChanges();
+    expect(component.parent()).toBe('no-parent');
+
+    (component as unknown as { updateParent: (v: string | null) => void }).updateParent('parent-1');
+    expect(component.parent()).toBe('parent-1');
+    expect(emitted).toEqual(['parent-1']);
+  });
+
+  it('resets a stale saved parentFilter to null once playlists are loaded', () => {
+    const playlistStore = TestBed.inject(PlaylistStore);
+    const playlistApi = TestBed.inject(PlaylistApiService);
+    const parentPlaylist = {
+      id: 'existing-parent',
+      name: 'Campaign',
+      trackIds: [],
+      tags: [],
+      childrenIds: ['child-1'],
+      order: 0,
+      dateCreated: new Date(0),
+      dateUpdated: new Date(0),
+    };
+    const childPlaylist = {
+      id: 'child-1',
+      name: 'Tavern',
+      ownershipId: 'existing-parent',
+      trackIds: [],
+      tags: [],
+      childrenIds: [],
+      order: 1,
+      dateCreated: new Date(0),
+      dateUpdated: new Date(0),
+    };
+    vi.spyOn(playlistStore, 'load').mockImplementation(() => ({
+      unsubscribe: () => {},
+      destroy: () => {},
+    }));
+    vi.spyOn(playlistApi, 'getAllPlaylists').mockReturnValue(
+      of([parentPlaylist, childPlaylist])
+    );
+
+    const emitted: unknown[] = [];
+    const testFixture = TestBed.createComponent(PlaylistGridSmartComponent);
+    testFixture.componentInstance.parentChange.subscribe((v) =>
+      emitted.push(v)
+    );
+    testFixture.componentRef.setInput('initialParent', 'deleted-parent');
+    testFixture.detectChanges();
+    playlistStore.loadPlaylists({});
+    testFixture.detectChanges();
+
+    expect(testFixture.componentInstance.parent()).toBeNull();
+    expect(emitted).toContain(null);
+
+    // Valid parent IDs and 'no-parent' are preserved when parents exist
+    testFixture.componentRef.setInput('initialParent', 'existing-parent');
+    testFixture.detectChanges();
+    expect(testFixture.componentInstance.parent()).toBe('existing-parent');
+
+    testFixture.componentRef.setInput('initialParent', 'no-parent');
+    testFixture.detectChanges();
+    expect(testFixture.componentInstance.parent()).toBe('no-parent');
+  });
 });

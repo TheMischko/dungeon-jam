@@ -1,9 +1,13 @@
+export type PlaylistParentFilterPreference = string | null | 'no-parent';
+
 export interface UiPreferences {
   pageSize?: number;
+  parentFilter?: PlaylistParentFilterPreference;
 }
 
 export enum UiPreferencesKey {
   LIBRARY = 'library',
+  PLAYLISTS_LANDING = 'playlists-landing',
   PLAYLIST_DETAIL = 'playlist-detail',
   SOUND_EFFECTS_LIBRARY = 'sound-effects-library',
   SOUND_EFFECTS_SELECTION_MODAL = 'sound-effects-selection-modal',

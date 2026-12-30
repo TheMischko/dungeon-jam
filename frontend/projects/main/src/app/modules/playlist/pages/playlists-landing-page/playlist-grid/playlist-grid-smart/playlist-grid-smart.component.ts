@@ -76,8 +76,10 @@ export class PlaylistGridSmartComponent implements OnInit {
   readonly showActions = input<boolean>(true);
   readonly initialSize = input<number>(0.75);
   readonly initialSelection = input<Playlist | null>(null);
+  readonly initialParent = input<PlaylistParentFilterChange>(null);
 
   readonly selected = output<Playlist | null>();
+  readonly parentChange = output<PlaylistParentFilterChange>();
 
   readonly playlistImageMap = signal<Record<string, string | null>>({});
   readonly sizeSliderValue = signal<number>(0.75);
@@ -165,6 +167,33 @@ export class PlaylistGridSmartComponent implements OnInit {
 
     effect(() => {
       this.selectedPlaylist.set(this.initialSelection() ?? null);
+    });
+
+    effect(() => {
+      this.parent.set(this.initialParent());
+    });
+
+    effect(() => {
+      if (this.playlistStore.loading()) {
+        return;
+      }
+      const entities = this.playlistStore.entities();
+      if (!entities.length) {
+        return;
+      }
+      const currentParent = this.parent();
+      if (currentParent === null) {
+        return;
+      }
+      const allParents = this.playlistStore.allParents();
+      const isValid =
+        currentParent === 'no-parent'
+          ? allParents.length > 0
+          : allParents.some((p) => p.id === currentParent);
+      if (!isValid) {
+        this.parent.set(null);
+        this.parentChange.emit(null);
+      }
     });
 
     effect(() => {
@@ -400,6 +429,7 @@ export class PlaylistGridSmartComponent implements OnInit {
 
   protected updateParent(parent: PlaylistParentFilterChange) {
     this.parent.set(parent);
+    this.parentChange.emit(parent);
   }
 
   private orderPlaylists(
