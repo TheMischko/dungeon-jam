@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import { mockElectron } from '../testing/mocks/mock-electron';
 import { UiPreferencesManager } from './ui-preferences.manager';
+
+vi.mock('electron', () => mockElectron);
 import {
   UiPreferences,
   UiPreferencesData,

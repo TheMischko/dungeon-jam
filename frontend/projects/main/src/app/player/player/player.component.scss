@@ -14,9 +14,11 @@
   flex-direction: column-reverse;
   align-items: stretch;
   justify-content: flex-end;
+  pointer-events: none;
 }
 
 .player-content {
+  pointer-events: auto;
   border-radius: 8px;
 
   padding: 0.5rem 1rem;
