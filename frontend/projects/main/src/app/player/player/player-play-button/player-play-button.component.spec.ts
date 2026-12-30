@@ -70,7 +70,7 @@ describe('PlayerPlayButtonComponent', () => {
     expect(component.isHoldingToStop()).toBe(true);
   });
 
-  it('should emit stop when hold continues until filled', () => {
+  it('should emit fadeToStop and keep stop state when hold continues until filled', () => {
     vi.useFakeTimers();
     const clickedSpy = vi.fn();
     component.clicked.subscribe(clickedSpy);
@@ -82,8 +82,8 @@ describe('PlayerPlayButtonComponent', () => {
     vi.advanceTimersByTime(STOP_PREVIEW_DELAY_MS + STOP_TRIGGER_HOLD_MS);
     fixture.detectChanges();
 
-    expect(clickedSpy).toHaveBeenCalledWith('stop');
-    expect(component.state()).toBe('play');
+    expect(clickedSpy).toHaveBeenCalledWith('fadeToStop');
+    expect(component.state()).toBe('stop');
     expect(component.stopFillProgress()).toBe(1);
 
     vi.advanceTimersByTime(STOP_FILL_RESET_DELAY_MS);
