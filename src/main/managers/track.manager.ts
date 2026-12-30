@@ -24,6 +24,8 @@ import { resolveAudioTrack } from '../utils/resolve-audio-track';
 import { FilterQuery } from '@shared/models/filter.model';
 import { shuffleList } from '../../../frontend/projects/main/src/app/utils/shuffle-list';
 import { withAppError } from '../utils/ipc-handler';
+import { DatabaseWrapper } from '../database/database';
+import { Scene } from '@shared/models/scene.model';
 
 export class TrackManager {
   private static _instance: TrackManager;
@@ -219,6 +221,24 @@ export class TrackManager {
     this.logger.log('Delete track', { trackId: id });
     const playlistsManager = await PlaylistManager.getInstance();
     await playlistsManager.removeTracksFromPlaylists([id]);
+
+    const database = await DatabaseWrapper.getInstance();
+    const scenes = database.readTable<Scene[]>('scenes');
+    if (scenes?.some((scene) => scene.introTrackIds?.includes(id))) {
+      const updatedScenes = scenes.map((scene) =>
+        scene.introTrackIds?.includes(id)
+          ? {
+              ...scene,
+              introTrackIds: scene.introTrackIds.filter(
+                (trackId) => trackId !== id
+              ),
+              dateUpdated: new Date(),
+            }
+          : scene
+      );
+      await database.updateTable('scenes', updatedScenes);
+    }
+
     return await this.tracksProvider.deleteOne('id', id);
   }
 

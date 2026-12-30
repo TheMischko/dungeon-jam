@@ -13,6 +13,10 @@ import {
   mockFilesManagerInstance,
 } from '../testing/mocks/mock-files-manager';
 import { mockTagsManager } from '../testing/mocks/mock-tags-manager';
+import {
+  mockDatabase,
+  mockDatabaseInstance,
+} from '../testing/mocks/mock-database';
 import { setupTestEnvironment, triggerIpcMainHandle } from '../testing/setup';
 import { AudioFileChannel, TrackChannel } from '@shared/models/channels.model';
 import { TrackManager } from './track.manager';
@@ -26,6 +30,7 @@ import { mockPlaylist } from '../testing/mocks/mock-playlist.data';
 import { SortDirection } from '@shared/models/common.model';
 
 vi.mock('electron', () => mockElectron);
+vi.mock('./../database/database', () => mockDatabase);
 vi.mock('./playlist.manager', () => mockPlaylistManager);
 vi.mock('./files.manager', () => mockFilesManager);
 vi.mock('./tags.manager', () => mockTagsManager);
@@ -428,6 +433,43 @@ describe('TrackManager', () => {
       expect(result).toContainEqual(track1);
       expect(result).toContainEqual(track2);
       expect(result).not.toContainEqual(track3);
+    });
+  });
+
+  describe('deleteById', () => {
+    it('removes deleted track from playlists and Scene.introTrackIds', async () => {
+      vi.spyOn(mockDatabaseProviderInstance, 'deleteOne').mockResolvedValue(
+        true,
+      );
+      mockPlaylistManagerInstance.removeTracksFromPlaylists.mockResolvedValue(1);
+      mockDatabaseInstance.readTable.mockImplementation((table: string) =>
+        table === 'scenes'
+          ? [
+              { id: 'scene-1', introTrackIds: ['track-del', 'track-keep'] },
+              { id: 'scene-2', introTrackIds: ['track-keep'] },
+            ]
+          : [],
+      );
+
+      await trackManager.deleteById('track-del');
+
+      expect(
+        mockPlaylistManagerInstance.removeTracksFromPlaylists,
+      ).toHaveBeenCalledWith(['track-del']);
+      expect(mockDatabaseInstance.updateTable).toHaveBeenCalledWith('scenes', [
+        expect.objectContaining({
+          id: 'scene-1',
+          introTrackIds: ['track-keep'],
+        }),
+        expect.objectContaining({
+          id: 'scene-2',
+          introTrackIds: ['track-keep'],
+        }),
+      ]);
+      expect(mockDatabaseProviderInstance.deleteOne).toHaveBeenCalledWith(
+        'id',
+        'track-del',
+      );
     });
   });
 });

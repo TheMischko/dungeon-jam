@@ -77,7 +77,7 @@ export class SessionDetailSmartComponent {
       return () => sub.unsubscribe();
     });
 
-    if (!this.sceneStore.entities().length && !this.sceneStore.loading()) {
+    if (!this.sceneStore.loading()) {
       this.sceneStore.loadAll({});
     }
   }

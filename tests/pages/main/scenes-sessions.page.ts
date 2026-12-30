@@ -222,4 +222,45 @@ export class ScenesSessionsPage extends BaseMainPage {
     await this.page.waitForTimeout(150);
     await this.page.mouse.up();
   }
+
+  async searchSessions(query: string): Promise<void> {
+    await this.searchInInput(
+      ScenesSessionsSelectors.SESSIONS_SEARCH_INPUT,
+      query
+    );
+  }
+
+  getSessionCardImage(sessionTitle: string): Locator {
+    return this.page
+      .locator(ScenesSessionsSelectors.SESSION_CARD_IMAGE(sessionTitle))
+      .first();
+  }
+
+  async deleteCurrentScene(): Promise<void> {
+    const deleteBtn = this.page
+      .locator(ScenesSessionsSelectors.SCENE_DELETE_BUTTON)
+      .first();
+    await deleteBtn.waitFor({ state: 'visible' });
+    await deleteBtn.click();
+
+    await this.confirmDialog();
+  }
+
+  async openSessionDetail(sessionName: string): Promise<void> {
+    const card = this.page
+      .locator(ScenesSessionsSelectors.SESSION_DRAG_ITEM(sessionName))
+      .first();
+    await card.waitFor({ state: 'visible' });
+    await card.click();
+  }
+
+  getSessionSceneConsoles(): Locator {
+    return this.page.locator(
+      ScenesSessionsSelectors.SESSION_DETAIL_SCENE_CONSOLES
+    );
+  }
+
+  getSceneEmptySections(): Locator {
+    return this.page.locator(ScenesSessionsSelectors.SCENE_AMBIENCE_EMPTY);
+  }
 }
