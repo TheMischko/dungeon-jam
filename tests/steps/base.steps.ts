@@ -6,8 +6,9 @@ import { after, before, binding } from 'cucumber-tsflow';
 import { TestContext } from '../context/context';
 import * as fs from 'node:fs';
 import { MockUpdateServer } from '../utils/mock-update-server';
+import { MockDiscordTestServer } from '../utils/mock-discord-server';
 
-import { setDefaultTimeout } from '@cucumber/cucumber';
+import { ITestCaseHookParameter, setDefaultTimeout } from '@cucumber/cucumber';
 
 setDefaultTimeout(40000);
 
@@ -21,7 +22,17 @@ export class BaseSteps {
   constructor(protected context: TestContext) {}
 
   @before({ timeout: 25000 })
-  async setupTestEnvironment(): Promise<void> {
+  async setupTestEnvironment(
+    scenario?: ITestCaseHookParameter
+  ): Promise<void | 'skipped'> {
+    const requiresMockDiscord = scenario?.pickle?.tags?.some(
+      (tag) => tag.name === '@discord-mock'
+    );
+    if (requiresMockDiscord && !MockDiscordTestServer.isAvailable()) {
+      MockDiscordTestServer.warnIfUnavailable();
+      return 'skipped';
+    }
+
     const mockServer = MockUpdateServer.getInstance();
     const serverUrl = await mockServer.start();
     process.env.TEST_UPDATE_SERVER_URL = serverUrl;
