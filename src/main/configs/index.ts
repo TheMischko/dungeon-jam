@@ -10,3 +10,8 @@ export {
 export { getAudioConfig, type AudioConfig } from './audio.config';
 
 export { getLogsDir } from './get-logs-dir';
+
+export {
+  getDiscordConnectionConfig,
+  type DiscordConnectionConfig,
+} from './discord.config';

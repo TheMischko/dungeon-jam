@@ -85,9 +85,46 @@ Found a bug or have a suggestion?
 
 ### Command Line Flags & Environment Variables
 
-| Flag / Variable               | Description                                                                                                                                             | Command / Usage                                                      |
-|-------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|
-| `--temp-db`<br>`TEMP_DB=true` | Launches the app in **temporary database mode**. Starts with a fresh, empty database (`db_temp.json`) that is automatically erased when the app closes. | `npm run start:temp`<br>*or*<br> `electron build/src/index.js --temp-db` |
+| Flag / Variable | Description | Command / Usage |
+| --- | --- | --- |
+| `--temp-db`<br>`TEMP_DB=true` | Launches the app in **temporary database mode**. Starts with a fresh, empty database (`db_temp.json`) that is automatically erased when the app closes. | `npm run start:temp`<br>*or*<br>`electron build/src/index.js --temp-db` |
+| `DISCORD_API_URL` | Overrides the Discord REST API base URL (enables **mock Discord mode**; live Discord is used when unset). | `npm run start:mock`<br>*or*<br>`DISCORD_API_URL=http://127.0.0.1:4000/api` |
+| `DISCORD_CDN_URL` | Optional override for the Discord CDN base URL when running in mock mode. | `DISCORD_CDN_URL=http://127.0.0.1:4000/cdn` |
+| `MOCK_DISCORD_SERVER_PATH` | Path to the built `dungeon-jam-mock-server` entrypoint (`dist/index.js`) used by `@discord-mock` E2E tests (read from `.env`). Defaults to `../dungeon-jam-mock-server/dist/index.js`. | `MOCK_DISCORD_SERVER_PATH="../dungeon-jam-mock-server/dist/index.js"` |
+
+### Mock Discord Server Setup (Local Dev & E2E Tests)
+
+To test Discord connections, voice streaming, and error/disconnect scenarios without hitting official Discord servers, clone and build the companion [`dungeon-jam-mock-server`](https://github.com/TheMischko/dungeon-jam-mock-server) repository:
+
+1. Clone the mock server repo (by default as a sibling directory next to `dungeon-jam`):
+   ```bash
+   git clone git@github.com:TheMischko/dungeon-jam-mock-server.git ../dungeon-jam-mock-server
+   cd ../dungeon-jam-mock-server
+   npm install
+   npm run build
+   ```
+2. Configure `.env` in the `dungeon-jam` root (copied from `.env.example`):
+   ```env
+   MOCK_DISCORD_SERVER_PATH="../dungeon-jam-mock-server/dist/index.js"
+   ```
+   *(If you cloned the mock server somewhere else, point `MOCK_DISCORD_SERVER_PATH` to its `dist/index.js`.)*
+3. **For local development:**
+   * Start the mock server in one terminal:
+     ```bash
+     cd ../dungeon-jam-mock-server
+     npm run dev
+     ```
+   * Open `http://127.0.0.1:4000/ui` to inspect sessions, voice state, audio stats, and trigger disconnects/faults.
+   * Launch Dungeon Jam in mock mode in a second terminal:
+     ```bash
+     npm run start:mock
+     ```
+     *(Use seeded token `mock-valid-token`, or enable **Accept any token** in the mock UI. The mock CA certificate is loaded automatically on `127.0.0.1` / `localhost`.)*
+4. **For E2E tests:**
+   ```bash
+   npm run test:e2e -- --tags "@discord-mock"
+   ```
+   The test suite automatically starts and stops the mock server from `MOCK_DISCORD_SERVER_PATH` on ephemeral ports.
 
 ---
 

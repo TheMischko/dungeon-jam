@@ -52,6 +52,10 @@ npm run test:e2e -- --tags "@tags"
 npm run test:e2e -- --tags "@images"
 
 # Sidebar navigation
+npm run test:e2e -- --tags "@sidebar"
+
+# Discord mock server scenarios (requires sibling dungeon-jam-mock-server built)
+npm run test:e2e -- --tags "@discord-mock"
 ```
 
 ---
@@ -76,6 +80,7 @@ npm run test:e2e -- --tags "@images"
 | [`tests/features/main/library-upload.feature`](./features/main/library-upload.feature) | `@library` | 1. **User uploads audio files via drag & drop** | Drag & drop file ingestion using CDP sessions, multi-step metadata upload wizard, and library listing. |
 | [`tests/features/main/auto-update.feature`](./features/main/auto-update.feature) | `@updates`<br>`@settings` | 1. **User skips an update and the modal does not reappear on reload or restart**<br>2. **User installs an update and modal does not appear after restarting into the new version**<br>3. **A newer version becomes available after user skipped a previous version**<br>4. **Application is up to date and does not display update modal**<br>5. **Modal does not unexpectedly reopen while navigating through application**<br>6. **User manually checks for updates in settings when application is up to date**<br>7. **User manually checks for updates in settings when a new update is available** | Verifies update notification modal lifecycle, skip persistence, upgrade workflow, manual check from settings, and toast notifications. |
 | [`tests/features/sidebar/sidebar-navigation.feature`](./features/sidebar/sidebar-navigation.feature) | `@sidebar` | 1. **User navigates to playlists landing**<br>2. **Creating a playlist immediately updates the sidebar without restarting**<br>3. **Detail page Back to link returns to its landing page** | Navigation between views (`Library`, `Playlists`, `Sound Effects`, `Tags`, `Settings`), live Sidebar playlist sync on create, and `"Back to …"` detail header navigation. |
+| [`tests/features/sidebar/discord-voice-connection.feature`](./features/sidebar/discord-voice-connection.feature) | `@sidebar`<br>`@discord`<br>`@discord-mock` | 1. **User connects to a mock Discord voice channel from the sidebar** | Connects an active mock bot token to `dungeon-jam-mock-server`, selects a voice room via the sidebar destination menu, and verifies both the UI status and the mock server's ready voice connection state. |
 
 ---
 
@@ -88,3 +93,4 @@ npm run test:e2e -- --tags "@images"
 * **Data Preparation (`tests/steps/main/data-preparation.steps.ts`)**: Direct database / IPC helpers for seeding fixtures (`tests/fixtures/sounds/`) without unnecessary UI friction.
 * **Audio Audibility Inspection (`tests/utils/audio-playback-inspector.ts`)**: Injects into Chromium renderer via Playwright `evaluate()` to measure Root Mean Square (RMS) signal from Howler HTML5 `<audio>` elements (`captureStream()`) and Web Audio API nodes. Ensures deterministic audio testing in CI without physical audio hardware.
 * **Mock Update Server (`tests/utils/mock-update-server.ts`)**: In-memory ephemeral HTTP server simulating `electron-updater` generic releases (`latest.yml`) for deterministic and offline auto-update testing.
+* **Mock Discord Server (`tests/utils/mock-discord-server.ts`)**: Wrapper around `dungeon-jam-mock-server` (defaulting to sibling `../dungeon-jam-mock-server/dist/index.js`, overridable via `MOCK_DISCORD_SERVER_PATH`) for offline Discord REST, Gateway, and Voice WSS/UDP E2E tests.
