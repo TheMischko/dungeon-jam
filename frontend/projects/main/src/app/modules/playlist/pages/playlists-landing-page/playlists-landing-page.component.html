@@ -2,4 +2,7 @@
 <button mat-flat-button (click)="openCreateDialog()">
   Create new playlist
 </button>
-<app-playlist-grid-smart></app-playlist-grid-smart>
+<app-playlist-grid-smart
+  [initialParent]="initialParentFilter()"
+  (parentChange)="updateParentFilter($event)"
+></app-playlist-grid-smart>

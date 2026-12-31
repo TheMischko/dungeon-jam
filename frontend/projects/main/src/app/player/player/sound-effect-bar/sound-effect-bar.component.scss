@@ -1,6 +1,10 @@
 @use 'colors' as col;
 @use 'typography' as typo;
 
+:host {
+  pointer-events: none;
+}
+
 .sound-effects {
   display: flex;
   align-items: flex-end;
@@ -9,6 +13,12 @@
   gap: 6px;
   overflow-y: hidden;
   overflow-x: auto;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+
   &::-webkit-scrollbar {
     display: none;
   }

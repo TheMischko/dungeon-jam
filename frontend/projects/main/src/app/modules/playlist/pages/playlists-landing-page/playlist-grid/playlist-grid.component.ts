@@ -46,6 +46,7 @@ export class PlaylistGridComponent {
   readonly reorderingEnabled = input<boolean>(true);
   readonly hasActiveSearchOrFilter = input<boolean>(false);
   readonly showParentsFilter = input<boolean>(false);
+  readonly selectedParent = input<PlaylistParentFilterChange>(null);
   readonly itemPlayable = input<boolean>(true);
   readonly showActions = input<boolean>(true);
   readonly selectedPlaylistId = input<string | null>(null);

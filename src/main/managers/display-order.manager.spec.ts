@@ -5,7 +5,10 @@ import {
   OrderableEntityType,
 } from '@shared/models/display-order.model';
 import { DatabaseProvider } from '../database/database-provider';
+import { mockElectron } from '../testing/mocks/mock-electron';
 import { DisplayOrderManager } from './display-order.manager';
+
+vi.mock('electron', () => mockElectron);
 
 function createMockProvider(initialStore: DisplayOrder[]) {
   let store = [...initialStore];

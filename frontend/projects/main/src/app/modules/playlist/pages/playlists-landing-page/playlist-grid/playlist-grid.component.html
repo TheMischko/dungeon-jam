@@ -7,6 +7,7 @@
     >
       @if (showParentsFilter()) {
         <app-playlist-parent-filter
+          [selectedParent]="selectedParent()"
           (parentSelected)="parentChange.emit($event)"
         />
       }

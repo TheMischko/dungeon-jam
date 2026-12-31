@@ -42,9 +42,21 @@ export class PlaybackDestinationManager {
 
   public async updateCaptureSettings(settings: CaptureSettings): Promise<void> {
     try {
+      const payload: CaptureSettings = { ...settings };
+      if (settings.isLocalMuted) {
+        const sourceId =
+          this.viewManager.frontendTab.tab.webContents.getMediaSourceId(
+            this.viewManager.captureTab.webContents
+          );
+        payload.captureConstraints = {
+          chromeMediaSource: 'tab',
+          chromeMediaSourceId: sourceId,
+        };
+      }
+
       this.viewManager.captureTab.webContents.send(
         CaptureChannel.SETTINGS,
-        settings
+        payload
       );
       if (settings.isLocalMuted) {
         this.discordManager.resumeStreaming();
